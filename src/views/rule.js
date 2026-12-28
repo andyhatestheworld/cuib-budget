@@ -1,8 +1,8 @@
 // views/rule.js - regula 50-30-20 calculata real din categoriile cheltuielilor
 import { h, svgFromString } from '../lib/dom.js';
-import { meter } from '../components/ui.js';
+import { meter, verdictText } from '../components/ui.js';
 import { formatMoney, formatNumber, formatPercent } from '../core/format.js';
-import { computeBudget } from '../core/budget.js';
+import { computeBudget, bucketVerdict } from '../core/budget.js';
 import { t } from '../i18n.js';
 
 const BUCKETS = [
@@ -15,7 +15,7 @@ export function rule(state) {
   const b = computeBudget(state);
   const cur = state.currency;
 
-  const met = BUCKETS.filter((bk) => isOk(bk, b.rule[bk.key])).length;
+  const met = BUCKETS.filter((bk) => bucketVerdict(b.rule[bk.key], bk.goodWhenUnder).ok).length;
 
   return h('section', { class: 'screen' },
     h('header', { class: 'screen-head screen-head--center' },
@@ -62,7 +62,6 @@ function legendItem(variant, name, value, income, cur) {
 // Donut care reflecta impartirea REALA a venitului (nu doar referinta 50-30-20).
 function donut(b) {
   const r = 68, cx = 90, cy = 90, stroke = 22;
-  const circ = 2 * Math.PI * r;
   const base = Math.max(b.income, b.totalOut, 1);
 
   const segs = [
@@ -74,12 +73,21 @@ function donut(b) {
 
   const track = `<circle class="donut-track" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke-width="${stroke}" />`;
 
-  let offset = 0;
+  // Arce adevarate, nu cercuri cu stroke-dasharray: acelea lasau o crestatura la imbinare.
+  const point = (turn) => {
+    const a = 2 * Math.PI * turn - Math.PI / 2; // pornim de sus
+    return `${(cx + r * Math.cos(a)).toFixed(3)} ${(cy + r * Math.sin(a)).toFixed(3)}`;
+  };
+  let from = 0;
   const arcs = (b.income > 0 ? segs : []).map((s) => {
-    const len = (s.val / base) * circ;
-    const el = `<circle class="${s.cls}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke-width="${stroke}" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="butt" />`;
-    offset += len;
-    return el;
+    const share = s.val / base;
+    const to = from + share;
+    // Un arc de cerc complet incepe si se termina in acelasi punct (deci nu s-ar vedea).
+    const shape = share > 0.9999
+      ? `<circle cx="${cx}" cy="${cy}" r="${r}"`
+      : `<path d="M ${point(from)} A ${r} ${r} 0 ${share > 0.5 ? 1 : 0} 1 ${point(to)}"`;
+    from = to;
+    return `${shape} class="${s.cls}" fill="none" stroke-width="${stroke}" />`;
   }).join('');
 
   const big = b.income > 0 ? formatPercent(b.savingsRate) : '—';
@@ -96,26 +104,12 @@ function donut(b) {
 }
 
 /* ---------- Card per categorie ---------- */
-function isOk(bucket, data) {
-  return bucket.goodWhenUnder
-    ? data.actual <= data.target + 1
-    : data.actual >= data.target - 1;
-}
-
 function ruleCard(bucket, data, cur, income) {
   const { key, variant, pct, goodWhenUnder } = bucket;
   const { name, desc } = t.rule.buckets[key];
-  const ok = isOk(bucket, data);
-  const gap = Math.round(Math.abs(data.actual - data.target));
-
-  let status;
-  if (income === 0) {
-    status = t.rule.statusNoIncome;
-  } else if (goodWhenUnder) {
-    status = ok ? t.rule.statusUnder(formatMoney(gap, cur)) : t.rule.statusOver(formatMoney(gap, cur));
-  } else {
-    status = ok ? t.rule.statusSaveOk(formatMoney(gap, cur)) : t.rule.statusSaveUnder(formatMoney(gap, cur));
-  }
+  const verdict = bucketVerdict(data, goodWhenUnder);
+  const { ok } = verdict;
+  const status = income > 0 ? verdictText(verdict, goodWhenUnder, cur) : t.rule.statusNoIncome;
 
   const over = goodWhenUnder && !ok; // depaseste pragul recomandat
   const meterVariant = over ? 'over' : variant;

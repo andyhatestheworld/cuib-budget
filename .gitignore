@@ -1,0 +1,10 @@
+node_modules/
+dist/
+
+# Cuib backups hold your real budget: never commit them
+cuib-*.json
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini

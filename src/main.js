@@ -1,6 +1,6 @@
 // main.js - punctul de intrare: construieste shell-ul, ruteaza si re-randeaza la schimbari
 import { h, mount, fragment, svgFromString } from './lib/dom.js';
-import { setRenderer } from './lib/render-bus.js';
+import { setRenderer, requestRender } from './lib/render-bus.js';
 import { confirmDialog, alertDialog, chooseDialog } from './lib/dialog.js';
 import { store, resetAll, exportState, importState } from './state/store.js';
 import { home } from './views/home.js';
@@ -34,11 +34,13 @@ function downloadJson() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `cuib-${new Date().toISOString().slice(0, 10)}.json`;
+  const now = new Date(); // data locala: toISOString ar da ziua de ieri dupa miezul noptii
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  a.download = `cuib-${day}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000); // Safari citeste fisierul dupa click
 }
 
 async function doImport() {
@@ -62,22 +64,20 @@ async function doImport() {
 }
 
 // --- Tema (light / dark) ---
-// Preferinta e separata de datele bugetului, in propria cheie de localStorage.
+// Preferinta e separata de datele bugetului, in propria cheie de localStorage. Tema de
+// pornire o pune scriptul din <head>-ul paginii, inainte de prima desenare, ca sa nu palpaie.
 const THEME_KEY = 'cuib.theme';
 const THEME_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 
-function currentTheme() {
-  try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
-}
-function applyTheme(mode) {
+function toggleTheme() {
+  const mode = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = mode;
   try { localStorage.setItem(THEME_KEY, mode); } catch { /* stocare indisponibila */ }
 }
-function toggleTheme() {
-  applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
-}
-applyTheme(currentTheme()); // aplica inainte de montare, ca sa nu palpaie
-document.title = t.docTitle; // titlul tab-ului urmeaza limba activa
+
+// Titlul tab-ului si limba declarata a paginii urmeaza limba activa
+document.title = t.docTitle;
+document.documentElement.lang = currentLocale();
 
 const routes = [
   { path: 'home', label: t.nav.home, view: home },
@@ -107,7 +107,10 @@ function render() {
 
   mount(viewSlot, fragment(route.view(store.get()), sourceFooter()));
   for (const btn of navButtons) {
-    btn.classList.toggle('is-active', btn.dataset.path === path);
+    const active = btn.dataset.path === path;
+    btn.classList.toggle('is-active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   }
 
   if (switching) {
@@ -169,7 +172,6 @@ const root = document.getElementById('app');
 mount(root, shell());
 
 setRenderer(render);
-store.subscribe(render);
+store.subscribe(() => requestRender());
 window.addEventListener('hashchange', render);
-if (!location.hash) location.hash = `#/${DEFAULT}`;
 render();

@@ -6,6 +6,8 @@
 // textele - de asta comutarea limbii se face cu setLocale + reload.
 
 const ro = {
+  thousands: '.',
+  dateLocale: 'ro-RO',
   appName: 'Cuib',
   docTitle: 'Cuib - organizarea bugetului',
   sourceCode: 'Cod sursă',
@@ -30,7 +32,7 @@ const ro = {
     personNameAria: 'Nume persoană',
     incomeAria: (name) => `Venit ${name}`,
     delPersonTitle: (name) => `Șterge ${name}`,
-    delPersonConfirm: (name) => `Ștergi venitul „${name}"?`,
+    delPersonConfirm: (name) => `Ștergi venitul „${name}”?`,
     delPersonDialogTitle: 'Șterge venit',
     addIncome: '+ Adaugă venit',
     splitTitle: 'Cine cât plătește',
@@ -48,7 +50,9 @@ const ro = {
     moveUp: 'Mută în sus',
     moveDown: 'Mută în jos',
     duplicate: 'Duplică',
-    delExpenseConfirm: (name) => `Ștergi „${name}"?`,
+    copySuffix: 'copie',
+    detailsAria: (name) => `Detalii pentru ${name}`,
+    delExpenseConfirm: (name) => `Ștergi „${name}”?`,
     delExpenseDialogTitle: 'Șterge cheltuiala',
     ownerWhoPart: 'Cui aparține partea?',
     ownerWho: 'Cui aparține?',
@@ -82,7 +86,7 @@ const ro = {
   rule: {
     title: 'Regula 50 · 30 · 20',
     sub: 'Cât aloci efectiv față de recomandare',
-    hint: 'Marchează o cheltuială ca „Economii" pe ecranul Acasă ca să intre în cei 20%.',
+    hint: 'Marchează o cheltuială ca „Economii” pe ecranul Acasă ca să intre în cei 20%.',
     buckets: {
       needs: { name: 'Nevoi', desc: 'Chirie, mâncare, facturi, transport' },
       wants: { name: 'Dorințe', desc: 'Ieșiri, hobby-uri, abonamente' },
@@ -97,6 +101,8 @@ const ro = {
     statusNoIncome: 'Adaugă venit ca să vezi comparația.',
     statusUnder: (amount) => `Sub prag, mai poți aloca ${amount}.`,
     statusOver: (amount) => `Peste prag cu ${amount}. Merită redus.`,
+    statusExact: 'Exact la prag.',
+    statusSaveExact: 'Ținta atinsă exact.',
     statusSaveOk: (amount) => `Ținta atinsă, cu ${amount} peste.`,
     statusSaveUnder: (amount) => `Îți lipsesc ${amount} până la 20%.`,
     target: (share, target) => `${share} · țintă ${target}`,
@@ -133,7 +139,7 @@ const ro = {
   defaults: { person: 'Persoană', expense: 'Cheltuială', part: 'Parte', unspecified: 'Nespecificat' },
   // Datele demo (numele; structura e in seed.js)
   demo: {
-    me: 'Eu', month: 'August 2026',
+    me: 'Eu',
     rent: 'Chirie', food: 'Mâncare', groceries: 'Cumpărături', restaurant: 'Restaurant', coffee: 'Cafea',
     bills: 'Facturi & utilități', transport: 'Transport', subscriptions: 'Abonamente',
     fun: 'Ieșiri & distracție', emergency: 'Fond de urgență', etf: 'Investiții ETF',
@@ -141,6 +147,8 @@ const ro = {
 };
 
 const en = {
+  thousands: ',',
+  dateLocale: 'en-GB',
   appName: 'Cuib',
   docTitle: 'Cuib - budget organizer',
   sourceCode: 'Source code',
@@ -183,6 +191,8 @@ const en = {
     moveUp: 'Move up',
     moveDown: 'Move down',
     duplicate: 'Duplicate',
+    copySuffix: 'copy',
+    detailsAria: (name) => `Details for ${name}`,
     delExpenseConfirm: (name) => `Delete "${name}"?`,
     delExpenseDialogTitle: 'Delete expense',
     ownerWhoPart: 'Whose part is this?',
@@ -232,6 +242,8 @@ const en = {
     statusNoIncome: 'Add income to see the comparison.',
     statusUnder: (amount) => `Under the cap, you can still allocate ${amount}.`,
     statusOver: (amount) => `Over the cap by ${amount}. Worth cutting down.`,
+    statusExact: 'Exactly at the cap.',
+    statusSaveExact: 'Target reached exactly.',
     statusSaveOk: (amount) => `Target reached, ${amount} above.`,
     statusSaveUnder: (amount) => `You are ${amount} short of 20%.`,
     target: (share, target) => `${share} · target ${target}`,
@@ -267,7 +279,7 @@ const en = {
   },
   defaults: { person: 'Person', expense: 'Expense', part: 'Part', unspecified: 'Unspecified' },
   demo: {
-    me: 'Me', month: 'August 2026',
+    me: 'Me',
     rent: 'Rent', food: 'Food', groceries: 'Groceries', restaurant: 'Restaurant', coffee: 'Coffee',
     bills: 'Bills & utilities', transport: 'Transport', subscriptions: 'Subscriptions',
     fun: 'Going out & fun', emergency: 'Emergency fund', etf: 'ETF investments',
@@ -277,13 +289,14 @@ const en = {
 const locales = { ro, en };
 const LANG_KEY = 'cuib.lang';
 
+// Limba aleasa de utilizator; la prima vizita, prima limba a browserului pe care o avem.
 function readLang() {
   try {
-    const l = localStorage.getItem(LANG_KEY);
-    return locales[l] ? l : 'ro';
-  } catch {
-    return 'ro';
-  }
+    const saved = localStorage.getItem(LANG_KEY);
+    if (Object.hasOwn(locales, saved)) return saved;
+  } catch { /* stocare indisponibila */ }
+  const wanted = globalThis.navigator?.languages ?? [];
+  return wanted.map((l) => l.slice(0, 2).toLowerCase()).find((l) => Object.hasOwn(locales, l)) ?? 'en';
 }
 
 let current = readLang();
@@ -292,7 +305,7 @@ let current = readLang();
 export let t = locales[current];
 
 export function setLocale(code) {
-  if (!locales[code]) return;
+  if (!Object.hasOwn(locales, code)) return;
   current = code;
   t = locales[current];
   try { localStorage.setItem(LANG_KEY, code); } catch { /* stocare indisponibila */ }

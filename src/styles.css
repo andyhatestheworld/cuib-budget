@@ -1,3 +1,6 @@
+/* Fontul e servit de noi, nu de Google: pagina nu contacteaza niciun alt server. */
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
+
 /* =========================================================
    Cuib - buget lunar
    Design: light, coerent, identitate verde.
@@ -64,7 +67,7 @@
   --shadow-sm: 0 1px 2px rgba(16,17,20,0.04), 0 1px 3px rgba(16,17,20,0.05);
   --shadow:    0 12px 32px rgba(16,17,20,0.12);
 
-  --sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --maxw: 480px;
 }
 
@@ -124,7 +127,10 @@ body { min-height: 100vh; min-height: 100dvh; }
 .header-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .icon-round { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; background: transparent; border: 1px solid var(--border-2); border-radius: 50%; color: var(--ink-2); cursor: pointer; transition: border-color 0.15s, color 0.15s; }
 .icon-round:hover { border-color: var(--ink-3); color: var(--ink); }
-.icon-round--lang { font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+.icon-round--lang { font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+
+/* Pe ecrane foarte inguste ramane doar semnul, altfel numele intra sub butoane */
+@media (max-width: 360px) { .brand-name { display: none; } }
 
 /* Navigatie segmentata */
 .nav {
@@ -141,7 +147,7 @@ body { min-height: 100vh; min-height: 100dvh; }
 .nav-tab:hover { color: var(--ink); }
 .nav-tab.is-active { background: var(--accent); color: #fff; box-shadow: 0 1px 3px rgba(13,159,90,0.28); }
 
-.view { flex: 1 1 auto; overflow-y: scroll; scrollbar-gutter: stable; padding: var(--sp-2) var(--gutter) calc(var(--sp-6) + env(safe-area-inset-bottom)); }
+.view { flex: 1 1 auto; overflow-y: scroll; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--border-2) transparent; padding: var(--sp-2) var(--gutter) calc(var(--sp-6) + env(safe-area-inset-bottom)); }
 
 /* Footer discret cu link catre codul sursa (in interiorul zonei derulabile, jos de tot) */
 .app-footer { display: grid; place-items: center; margin-top: var(--sp-6); padding-top: var(--sp-4); }
@@ -217,6 +223,7 @@ body { min-height: 100vh; min-height: 100dvh; }
 .field { font-family: inherit; font-size: var(--fs-base); font-weight: 500; color: var(--ink); background: var(--surface); border: 1px solid var(--border-2); border-radius: var(--r-sm); padding: var(--sp-3); width: 100%; }
 .field::placeholder { color: var(--ink-3); font-weight: 400; }
 .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,159,90,0.14); }
+.field[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 .field--num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .unit { color: var(--ink-3); font-size: var(--fs-sm); font-weight: 500; }
 
@@ -229,7 +236,7 @@ body { min-height: 100vh; min-height: 100dvh; }
 /* ---------- Home: venit (hero verde) ---------- */
 .month-row { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-3); }
 .month-line { display: flex; align-items: center; gap: var(--sp-2); }
-.month-input { flex: 1 1 auto; min-width: 0; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; color: var(--ink); background: transparent; border: none; border-bottom: 1px solid transparent; padding: 0 0 1px; cursor: text; }
+.month-input { flex: 1 1 auto; min-width: 0; font-family: inherit; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; color: var(--ink); background: transparent; border: none; border-bottom: 1px solid transparent; padding: 0 0 1px; cursor: text; }
 .currency-select { flex: 0 0 auto; font-family: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); background-color: var(--surface-2); border: 1px solid var(--border-2); border-radius: var(--radius-pill); padding: 6px 26px 6px var(--sp-3); cursor: pointer; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5l4 4 4-4' stroke='%239095a0' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; background-size: 11px; }
 .currency-select:hover { border-color: var(--ink-3); color: var(--ink); }
 .currency-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,159,90,0.14); }
@@ -289,7 +296,7 @@ body { min-height: 100vh; min-height: 100dvh; }
 .row-amount--edit .unit { cursor: text; }
 /* Sageata de deschidere: tinta de atingere generoasa (usor de nimerit cu unghii).
    Zona clicabila e ~40x48px, trasa spre marginea dreapta, separata de campul de suma. */
-.chev { flex: 0 0 auto; width: 40px; height: 48px; margin: 0 -4px 0 -2px; display: grid; place-items: center; color: var(--ink-3); font-size: var(--fs-xl); line-height: 1; transition: transform 0.2s ease; }
+.chev { flex: 0 0 auto; width: 40px; height: 48px; margin: 0 -4px 0 -2px; display: grid; place-items: center; padding: 0; background: none; border: none; border-radius: var(--r-xs); cursor: pointer; color: var(--ink-3); transition: transform 0.2s ease; }
 .row-wrap.is-open .chev { transform: rotate(180deg); color: var(--accent); }
 
 .icon-box--btn { border: none; cursor: pointer; padding: 0; transition: background 0.15s; }
@@ -409,9 +416,6 @@ body { min-height: 100vh; min-height: 100dvh; }
 .rule-verdict.is-good { background: var(--accent-soft); color: var(--accent-deep); }
 
 .rule-card { background: var(--surface); border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--r-md); box-shadow: var(--shadow-sm); padding: var(--sp-4); }
-.rule-card--need    { border-left-color: var(--need); }
-.rule-card--want    { border-left-color: var(--want); }
-.rule-card--savings { border-left-color: var(--savings); }
 .rule-top { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .rule-pct { font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.03em; width: 50px; }
 .rule-card--need .rule-pct { color: var(--need); }
@@ -503,6 +507,7 @@ input[type=number] { -moz-appearance: textfield; }
    <html data-theme="dark"> (setat din butonul din header).
    ========================================================= */
 :root[data-theme="dark"] {
+  color-scheme: dark;   /* bare de derulare si liste native inchise la culoare */
   --bg:        #14151a;
   --surface:   #1c1e26;
   --surface-2: #23262f;
@@ -543,6 +548,7 @@ input[type=number] { -moz-appearance: textfield; }
 :root[data-theme="dark"] .nav { background: rgba(255,255,255,0.05); }
 :root[data-theme="dark"] .reset-btn { background: rgba(255,255,255,0.04); }
 :root[data-theme="dark"] .savings-card { background: rgba(13,159,90,0.14); }
+:root[data-theme="dark"] .savings-card.is-negative { background: var(--danger-soft); }
 :root[data-theme="dark"] .sub-edit { background: rgba(255,255,255,0.04); }
 @media (min-width: 520px) {
   :root[data-theme="dark"] .app { background: rgba(255,255,255,0.03); }
@@ -590,6 +596,10 @@ body {
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-hi);
 }
+/* border-color de mai sus sterge si dunga colorata din stanga: o punem la loc */
+.rule-card--need    { border-left-color: var(--need); }
+.rule-card--want    { border-left-color: var(--want); }
+.rule-card--savings { border-left-color: var(--savings); }
 .add-card {
   background: transparent;
   border-style: dashed;
@@ -625,7 +635,7 @@ body {
 }
 
 /* Popup-uri: sticla puternica + fundal blurat */
-.emoji-pop, .owner-pop {
+.emoji-pop, .owner-pop, .menu-pop {
   background: var(--glass-strong);
   -webkit-backdrop-filter: saturate(180%) blur(28px);
   backdrop-filter: saturate(180%) blur(28px);
@@ -655,9 +665,13 @@ body {
    stratul de sticla / popup-urile, lasand doar documentul raport.
    ========================================================= */
 @media print {
+  /* color-scheme dark ar colora marginile paginii in negru */
+  :root { color-scheme: light !important; }
   html, body {
     background: #fff !important;
     background-image: none !important;
+    /* spatiul de pe ecran impingea subsolul raportului pe o a doua pagina */
+    min-height: 0; padding: 0;
   }
   .app, .dlg-backdrop, .picker-backdrop,
   .emoji-pop, .owner-pop, .menu-pop { display: none !important; }

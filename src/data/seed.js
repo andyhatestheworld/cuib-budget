@@ -8,6 +8,12 @@ import { t } from '../i18n.js';
 // Paleta de culori pentru persoane (discrete, mute, in ordine la adaugare)
 export const PERSON_COLORS = ['#2f76d6', '#e0447a', '#0d9488', '#e0851e', '#7c5cd6', '#0d9f5a'];
 
+// Luna curenta in limba activa, cu majuscula: "Decembrie 2026"
+function currentMonth() {
+  const m = new Intl.DateTimeFormat(t.dateLocale, { month: 'long', year: 'numeric' }).format(new Date());
+  return m.charAt(0).toUpperCase() + m.slice(1);
+}
+
 /**
  * Datele demo, construite proaspat la fiecare apel, cu numele in limba activa.
  * Categorii 50-30-20: 'need' = nevoie, 'want' = dorinta, 'save' = economii/investitii.
@@ -16,7 +22,7 @@ export function freshSeed() {
   const d = t.demo;
   return {
     currency: 'RON',
-    month: d.month,
+    month: currentMonth(),
     people: [
       { id: 'p1', name: d.me, amount: 9000, color: PERSON_COLORS[0] },
     ],
@@ -34,7 +40,7 @@ export function freshSeed() {
       { id: 'e4', icon: '🚗', name: d.transport, amount: 500, category: 'need' },
       { id: 'e5', icon: '📱', name: d.subscriptions, amount: 300, category: 'want' },
       { id: 'e6', icon: '✨', name: d.fun, amount: 700, category: 'want' },
-      { id: 'e7', icon: '🛟', name: d.emergency, amount: 1200, category: 'save' },
+      { id: 'e7', icon: '🏦', name: d.emergency, amount: 1200, category: 'save' },
       { id: 'e8', icon: '📈', name: d.etf, amount: 800, category: 'save' },
     ],
   };

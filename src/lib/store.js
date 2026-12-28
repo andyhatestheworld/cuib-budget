@@ -39,6 +39,16 @@ export function createStore(initialState, { persistKey, sanitize } = {}) {
     for (const fn of listeners) fn(state);
   }
 
+  // Aplicatia deschisa in doua taburi: preluam ce s-a salvat in celalalt, altfel prima
+  // modificare de aici ar suprascrie tot ce s-a facut acolo.
+  if (persistKey && typeof window !== 'undefined') {
+    window.addEventListener('storage', (e) => {
+      if (e.key !== persistKey || !e.newValue) return;
+      const next = loadPersisted();
+      if (next) { state = next; emit(); }
+    });
+  }
+
   return {
     get: () => state,
 

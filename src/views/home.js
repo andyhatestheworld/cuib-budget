@@ -3,7 +3,7 @@ import { h, fragment, svgFromString } from '../lib/dom.js';
 import { requestRender } from '../lib/render-bus.js';
 import { confirmDialog } from '../lib/dialog.js';
 import { money, numberInput, eyebrow } from '../components/ui.js';
-import { formatMoney, formatNumber, formatPercent, evalExpression } from '../core/format.js';
+import { formatMoney, formatNumber, formatPercent, evalExpression, visibleLength } from '../core/format.js';
 import { computeBudget, paymentSplit, expenseAmount, expenseOwnerId } from '../core/budget.js';
 import { EMOJIS } from '../data/emojis.js';
 import { t } from '../i18n.js';
@@ -25,28 +25,35 @@ let openMenu = null;   // id cheltuiala pt meniul de actiuni (muta / duplica / s
 // Esc inchide orice popup deschis (o singura data, la nivel de document).
 if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (openPicker || openOwner || openMenu)) {
-      openPicker = null;
-      openOwner = null;
-      openMenu = null;
-      requestRender();
-    }
+    if (e.key !== 'Escape') return;
+    if (openPicker) togglePicker(openPicker);
+    else if (openOwner) closeOwner();
+    else if (openMenu) closeMenu();
   });
 }
 
-function toggleMenu(id) {
-  openMenu = openMenu === id ? null : id;
-  requestRender();
+// La deschidere focusul intra in popup, la inchidere revine pe butonul care l-a deschis.
+const POPUP_KEY = 'popup';
+
+function openMenuFor(id) {
+  openMenu = id;
+  requestRender(POPUP_KEY);
 }
 function closeMenu() {
+  const id = openMenu;
   openMenu = null;
-  requestRender();
+  requestRender(`e-menu:${id}`);
 }
 
-// Suma dintr-un input de compunere: accepta si expresii ("50+30"); negativul/invalidul -> 0.
-function draftAmount(str) {
-  const n = evalExpression(str);
-  return Number.isNaN(n) ? 0 : Math.max(0, n);
+// Suma dintr-un input de compunere: accepta si expresii ("50+30"); negativul -> 0.
+// Daca nu se intelege, marcheaza campul si intoarce null, ca sa nu adaugam 0 pe tacute.
+function readDraftAmount(input) {
+  const n = evalExpression(input.value);
+  if (!Number.isNaN(n)) return Math.max(0, n);
+  input.setAttribute('aria-invalid', 'true');
+  input.focus();
+  input.select();
+  return null;
 }
 
 function toggleExpand(id) {
@@ -60,24 +67,27 @@ function toggleEditing(id) {
 }
 function togglePicker(id) {
   openPicker = openPicker === id ? null : id;
-  requestRender();
+  requestRender(openPicker ? POPUP_KEY : `e-icon:${id}`);
 }
 function pickEmoji(id, emoji) {
-  openPicker = null;
+  togglePicker(id);
   actions.setExpenseIcon(id, emoji); // declanseaza re-randarea prin store
 }
-function toggleOwner(expenseId, itemId = null) {
-  const same = openOwner && openOwner.expenseId === expenseId && openOwner.itemId === itemId;
-  openOwner = same ? null : { expenseId, itemId };
-  requestRender();
+function openOwnerFor(expenseId, itemId = null) {
+  openOwner = { expenseId, itemId };
+  requestRender(POPUP_KEY);
 }
 function closeOwner() {
+  const { expenseId, itemId } = openOwner;
   openOwner = null;
-  requestRender();
+  requestRender(ownerKey(expenseId, itemId));
+}
+function ownerKey(expenseId, itemId) {
+  return `owner:${expenseId}:${itemId || ''}`;
 }
 function pickOwner(expenseId, itemId, personId) {
-  openOwner = null;
-  if (itemId === '__new__') { pendingOwner[expenseId] = personId || null; requestRender(); return; }
+  closeOwner();
+  if (itemId === '__new__') { pendingOwner[expenseId] = personId || null; return; }
   if (itemId) actions.setSubItemOwner(expenseId, itemId, personId);
   else actions.setExpenseOwner(expenseId, personId);
 }
@@ -120,7 +130,7 @@ function monthRow(state) {
   return h('div', { class: 'month-row' },
     eyebrow(t.home.monthEyebrow),
     h('div', { class: 'month-line' },
-      h('input', { class: 'month-input', value: state.month, 'aria-label': t.home.monthAria,
+      h('input', { class: 'month-input', value: state.month, 'aria-label': t.home.monthAria, dataset: { key: 'month' },
         onChange: (e) => actions.setMonth(e.target.value) }),
       currencySelect(state),
     ),
@@ -130,7 +140,7 @@ function monthRow(state) {
 function currencySelect(state) {
   const options = CURRENCIES.includes(state.currency) ? CURRENCIES : [state.currency, ...CURRENCIES];
   return h('select', {
-    class: 'currency-select', 'aria-label': t.home.currencyAria,
+    class: 'currency-select', 'aria-label': t.home.currencyAria, dataset: { key: 'currency' },
     onChange: (e) => actions.setCurrency(e.target.value),
   }, ...options.map((c) => h('option', { value: c, selected: c === state.currency }, c)));
 }
@@ -149,27 +159,27 @@ function incomeHero(state, b) {
 
 function personBox(p, currency, canRemove) {
   const swatch = h('button', {
-    class: 'swatch', type: 'button', title: t.home.colorTitle, style: { background: p.color },
+    class: 'swatch', type: 'button', title: t.home.colorTitle, style: { background: p.color }, dataset: { key: `p-color:${p.id}` },
     onClick: () => actions.cyclePersonColor(p.id),
   });
   return h('div', { class: 'person' },
     swatch,
-    h('input', { class: 'person-name', value: p.name, 'aria-label': t.home.personNameAria,
+    h('input', { class: 'person-name', value: p.name, 'aria-label': t.home.personNameAria, dataset: { key: `p-name:${p.id}` },
       onChange: (e) => actions.setPersonName(p.id, e.target.value) }),
     h('div', { class: 'partner-amount' },
       numberInput(p.amount, (v) => actions.setPersonAmount(p.id, v),
-        { ariaLabel: t.home.incomeAria(p.name), className: 'partner-input' }),
+        { ariaLabel: t.home.incomeAria(p.name), key: `p-amount:${p.id}`, className: 'partner-input' }),
       h('span', { class: 'unit' }, currency),
     ),
     canRemove
-      ? h('button', { class: 'person-del', type: 'button', title: t.home.delPersonTitle(p.name),
+      ? h('button', { class: 'person-del', type: 'button', title: t.home.delPersonTitle(p.name), dataset: { key: `p-del:${p.id}` },
           onClick: () => { confirmDialog(t.home.delPersonConfirm(p.name), { title: t.home.delPersonDialogTitle, okLabel: t.common.delete, danger: true }).then((ok) => { if (ok) actions.removePerson(p.id); }); } }, '×')
       : null,
   );
 }
 
 function addPersonBox() {
-  return h('button', { class: 'person-add', type: 'button',
+  return h('button', { class: 'person-add', type: 'button', dataset: { key: 'p-add' },
     onClick: () => actions.addPerson() }, t.home.addIncome);
 }
 
@@ -183,7 +193,7 @@ function splitCard(split, cur) {
       h('span', { class: 'split-hint' }, hasPersonal ? t.home.splitHintPersonal : t.home.splitHintProportional),
     ),
     h('div', { class: 'split-bar' },
-      ...split.map((s) => h('div', { class: 'split-seg', style: { width: formatPercent(s.total / grand), background: s.color } })),
+      ...split.map((s) => h('div', { class: 'split-seg', style: { flex: `${s.total} 1 0px`, background: s.color } })),
     ),
     h('div', { class: 'split-legend' },
       ...split.map((s) => splitLegend(s, cur, grand)),
@@ -222,19 +232,20 @@ function expenseRow(e, currency, people = []) {
           style: owner ? { background: owner.color, borderColor: owner.color } : {},
         })
       : h('button', {
-          class: 'owner-dot', type: 'button',
+          class: 'owner-dot', type: 'button', dataset: { key: ownerKey(e.id) },
           title: owner ? t.home.ownerExpenseTitle(owner.name) : t.common.common,
           style: { background: owner ? owner.color : 'transparent' },
-          onClick: (ev) => { ev.stopPropagation(); toggleOwner(e.id); },
+          onClick: (ev) => { ev.stopPropagation(); openOwnerFor(e.id); },
         });
 
   const icon = e.icon || '•';
-  // Text ASCII (ex: "ETF", "@@@@") e mai lat decat un emoji: il micsoram dupa lungime
-  // ca sa incapa in patratel. Emoji-urile (non-ASCII) raman la marimea normala.
-  const isText = /^[\x20-\x7E]+$/.test(icon);
-  const iconTextClass = isText ? `icon-box--text len-${Math.min(icon.length, 4)}` : '';
+  // Mai multe caractere (ex: "ETF", "șah", doua emoji-uri) sau o litera: le micsoram dupa
+  // lungime ca sa incapa in patratel. Un singur emoji ramane la marimea normala.
+  const iconLen = visibleLength(icon);
+  const isText = iconLen > 1 || /^[\x20-\x7E]$/.test(icon);
+  const iconTextClass = isText ? `icon-box--text len-${Math.min(iconLen, 4)}` : '';
   const iconBtn = h('button', {
-    class: `icon-box icon-box--md icon-box--btn ${iconTextClass}`.trim(), type: 'button', title: t.home.iconTitle,
+    class: `icon-box icon-box--md icon-box--btn ${iconTextClass}`.trim(), type: 'button', title: t.home.iconTitle, dataset: { key: `e-icon:${e.id}` },
     onClick: (ev) => { ev.stopPropagation(); togglePicker(e.id); },
   }, icon);
 
@@ -255,7 +266,7 @@ function expenseRow(e, currency, people = []) {
         },
       },
         numberInput(e.amount, (v) => actions.setExpenseAmount(e.id, v),
-          { ariaLabel: t.home.amountAria(e.name), className: 'amount-input' }),
+          { ariaLabel: t.home.amountAria(e.name), key: `e-amount:${e.id}`, className: 'amount-input' }),
         h('span', { class: 'unit' }, currency));
 
   const header = h('div', { class: 'row-head', onClick: () => toggleExpand(e.id) },
@@ -269,7 +280,9 @@ function expenseRow(e, currency, people = []) {
     ),
     amountEl,
     ownerDot,
-    h('span', { class: 'chev', 'aria-hidden': 'true' }, '⌄'),
+    // Buton adevarat, ca randul sa se deschida si din tastatura; click-ul urca la .row-head.
+    h('button', { class: 'chev', type: 'button', 'aria-expanded': String(isOpen), 'aria-label': t.home.detailsAria(e.name),
+      dataset: { key: `e-toggle:${e.id}` } }, svgFromString(CHEV_SVG)),
   );
 
   const drawer = isOpen ? subDrawer(e, currency, hasItems, people) : null;
@@ -295,24 +308,27 @@ function pickerLayer(state) {
 
 // Meniul de actiuni al unei cheltuieli: muta sus/jos, duplica, sterge.
 function rowMenu(e, index, count) {
+  const firstKey = index > 0 ? 'up' : index < count - 1 ? 'down' : 'dup'; // primul activ
   const item = (label, opts, onClick) => h('button', {
+    dataset: opts.key === firstKey ? { key: POPUP_KEY } : null,
     class: `menu-item ${opts.danger ? 'menu-item--danger' : ''}`.trim(), type: 'button',
     disabled: !!opts.disabled, onClick,
   }, label);
 
   const askDelete = () => {
-    closeMenu();
+    openMenu = null;
+    requestRender(); // fara focus pe randul de dedesubt: il are dialogul
     confirmDialog(t.home.delExpenseConfirm(e.name), { title: t.home.delExpenseDialogTitle, okLabel: t.common.delete, danger: true })
-      .then((ok) => { if (ok) actions.removeExpense(e.id); });
+      .then((ok) => { if (ok) actions.removeExpense(e.id); else requestRender(`e-menu:${e.id}`); });
   };
 
   return fragment(
     h('div', { class: 'picker-backdrop', onClick: closeMenu }),
-    h('div', { class: 'menu-pop' },
+    h('div', { class: 'menu-pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.home.actionsAria(e.name) },
       h('div', { class: 'menu-pop-title' }, e.name),
-      item(`↑  ${t.home.moveUp}`, { disabled: index === 0 }, () => { openMenu = null; actions.moveExpense(e.id, -1); }),
-      item(`↓  ${t.home.moveDown}`, { disabled: index === count - 1 }, () => { openMenu = null; actions.moveExpense(e.id, 1); }),
-      item(`⧉  ${t.home.duplicate}`, {}, () => { openMenu = null; actions.duplicateExpense(e.id); }),
+      item(`↑  ${t.home.moveUp}`, { key: 'up', disabled: index === 0 }, () => { closeMenu(); actions.moveExpense(e.id, -1); }),
+      item(`↓  ${t.home.moveDown}`, { key: 'down', disabled: index === count - 1 }, () => { closeMenu(); actions.moveExpense(e.id, 1); }),
+      item(`⧉  ${t.home.duplicate}`, { key: 'dup' }, () => { closeMenu(); actions.duplicateExpense(e.id); }),
       item(`×  ${t.common.delete}`, { danger: true }, askDelete),
     ),
   );
@@ -326,6 +342,7 @@ function ownerPickerEl(e, itemId, people) {
 
   const option = (label, personId, color) => h('button', {
     class: 'owner-option', type: 'button',
+    dataset: currentId === (personId || null) ? { key: POPUP_KEY } : null,
     onClick: () => pickOwner(e.id, itemId, personId),
   },
     h('span', { class: 'owner-swatch', style: { background: color || 'transparent', borderStyle: color ? 'solid' : 'dashed' } }),
@@ -335,7 +352,7 @@ function ownerPickerEl(e, itemId, people) {
 
   return fragment(
     h('div', { class: 'picker-backdrop', onClick: closeOwner }),
-    h('div', { class: 'owner-pop' },
+    h('div', { class: 'owner-pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': itemId ? t.home.ownerWhoPart : t.home.ownerWho },
       h('div', { class: 'owner-pop-title' }, itemId ? t.home.ownerWhoPart : t.home.ownerWho),
       option(t.common.common, null, null),
       ...people.map((p) => option(p.name, p.id, p.color)),
@@ -343,6 +360,7 @@ function ownerPickerEl(e, itemId, people) {
   );
 }
 
+const CHEV_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const PENCIL_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
@@ -353,22 +371,22 @@ function subDrawer(e, currency, hasItems, people) {
   return h('div', { class: 'subs' },
     h('div', { class: 'drawer-head' },
       h('button', {
-        class: `edit-toggle ${isEditing ? 'is-active' : ''}`, type: 'button',
+        class: `edit-toggle ${isEditing ? 'is-active' : ''}`, type: 'button', dataset: { key: `e-edit:${e.id}` },
         onClick: () => toggleEditing(e.id),
       },
         svgFromString(isEditing ? CHECK_SVG : PENCIL_SVG),
         h('span', null, isEditing ? t.home.editDone : t.home.editNameType),
       ),
       h('button', {
-        class: 'row-menu-btn', type: 'button', title: t.home.actionsTitle, 'aria-label': t.home.actionsAria(e.name),
-        onClick: () => toggleMenu(e.id),
+        class: 'row-menu-btn', type: 'button', title: t.home.actionsTitle, 'aria-label': t.home.actionsAria(e.name), dataset: { key: `e-menu:${e.id}` },
+        onClick: () => openMenuFor(e.id),
       }, '⋯'),
     ),
     isEditing
       ? h('div', { class: 'sub-edit' },
           h('label', { class: 'edit-field' },
             h('span', { class: 'edit-cap' }, t.home.fieldName),
-            h('input', { class: 'field edit-name', type: 'text', value: e.name, 'aria-label': t.home.expenseNameAria,
+            h('input', { class: 'field edit-name', type: 'text', value: e.name, 'aria-label': t.home.expenseNameAria, dataset: { key: `e-name:${e.id}` },
               onChange: (ev) => actions.setExpenseName(e.id, ev.target.value) }),
           ),
           h('div', { class: 'edit-field' },
@@ -376,6 +394,7 @@ function subDrawer(e, currency, hasItems, people) {
             h('div', { class: 'cat-select' },
               ...CAT_CYCLE.map((c) => h('button', {
                 class: `cat-opt cat-opt--${c} ${c === cat ? 'is-active' : ''}`, type: 'button',
+                'aria-pressed': String(c === cat), dataset: { key: `e-cat:${e.id}:${c}` },
                 onClick: () => actions.setExpenseCategory(e.id, c),
               }, CAT_LABEL[c])),
             ),
@@ -394,10 +413,10 @@ function subRow(expenseId, it, currency, people = []) {
   const soloColor = people[0] ? people[0].color : 'var(--border-2)';
   const bullet = multi
     ? h('button', {
-        class: 'owner-dot owner-dot--sub', type: 'button',
+        class: 'owner-dot owner-dot--sub', type: 'button', dataset: { key: ownerKey(expenseId, it.id) },
         title: owner ? t.home.ownerPartTitle(owner.name) : t.common.common,
         style: { background: owner ? owner.color : 'transparent' },
-        onClick: () => toggleOwner(expenseId, it.id),
+        onClick: () => openOwnerFor(expenseId, it.id),
       })
     // Un singur venit: cerc de marime normala, in culoarea venitului (doar marcaj).
     : h('span', { class: 'owner-dot owner-dot--sub owner-dot--static',
@@ -405,11 +424,11 @@ function subRow(expenseId, it, currency, people = []) {
 
   return h('div', { class: 'sub-row' },
     bullet,
-    h('input', { class: 'field sub-name', type: 'text', value: it.name, 'aria-label': t.home.partNameAria,
+    h('input', { class: 'field sub-name', type: 'text', value: it.name, 'aria-label': t.home.partNameAria, dataset: { key: `s-name:${it.id}` },
       onChange: (ev) => actions.setSubItemName(expenseId, it.id, ev.target.value) }),
     h('div', { class: 'row-amount' },
       numberInput(it.amount, (v) => actions.setSubItemAmount(expenseId, it.id, v),
-        { ariaLabel: t.home.partAmountAria(it.name), className: 'sub-amount' }),
+        { ariaLabel: t.home.partAmountAria(it.name), key: `s-amount:${it.id}`, className: 'sub-amount' }),
       h('span', { class: 'unit' }, currency),
     ),
     h('button', { class: 'icon-btn icon-btn--danger', type: 'button', 'aria-label': t.home.delPartAria(it.name),
@@ -420,20 +439,21 @@ function subRow(expenseId, it, currency, people = []) {
 function addSubRow(expenseId, currency, people = []) {
   const multi = people.length > 1;
   const d = subDraft[expenseId] || (subDraft[expenseId] = { name: '', amount: '' });
-  const nameInput = h('input', { class: 'field sub-name', type: 'text', value: d.name, placeholder: t.home.addPart, 'aria-label': t.home.addPartNameAria });
+  const nameInput = h('input', { class: 'field sub-name', type: 'text', value: d.name, placeholder: t.home.addPart, 'aria-label': t.home.addPartNameAria, dataset: { key: `sn-name:${expenseId}` } });
   nameInput.addEventListener('input', () => { d.name = nameInput.value; });
-  const amountInput = h('input', { class: 'field field--num sub-amount', type: 'text', inputmode: 'decimal', value: d.amount, placeholder: '0', 'aria-label': t.home.addPartAmountAria });
-  amountInput.addEventListener('input', () => { d.amount = amountInput.value; });
+  const amountInput = h('input', { class: 'field field--num sub-amount', type: 'text', inputmode: 'decimal', value: d.amount, placeholder: '0', 'aria-label': t.home.addPartAmountAria, dataset: { key: `sn-amount:${expenseId}` } });
+  amountInput.addEventListener('input', () => { d.amount = amountInput.value; amountInput.removeAttribute('aria-invalid'); });
   const submit = () => {
     const name = d.name.trim();
     if (!name) { nameInput.focus(); return; }
-    // Golim ciorna + pending INAINTE de addSubItem, fiindca acesta declanseaza re-randarea sincron.
+    const amount = readDraftAmount(amountInput);
+    if (amount === null) return;
     // Pastram proprietarul doar daca persoana inca exista.
     const personId = people.some((p) => p.id === pendingOwner[expenseId]) ? pendingOwner[expenseId] : null;
-    const amount = draftAmount(d.amount);
     delete pendingOwner[expenseId];
     delete subDraft[expenseId];
     actions.addSubItem(expenseId, { name, amount, personId });
+    requestRender(`sn-name:${expenseId}`); // inapoi pe nume, pentru adaugare rapida in serie
   };
   nameInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') amountInput.focus(); });
   amountInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
@@ -444,10 +464,10 @@ function addSubRow(expenseId, currency, people = []) {
   const soloColor = people[0] ? people[0].color : 'var(--border-2)';
   const dot = multi
     ? h('button', {
-        class: 'owner-dot owner-dot--sub', type: 'button',
+        class: 'owner-dot owner-dot--sub', type: 'button', dataset: { key: ownerKey(expenseId, '__new__') },
         title: owner ? t.home.ownerPartTitle(owner.name) : t.home.ownerPartCommonChoose,
         style: { background: owner ? owner.color : 'transparent' },
-        onClick: () => toggleOwner(expenseId, '__new__'),
+        onClick: () => openOwnerFor(expenseId, '__new__'),
       })
     : h('span', { class: 'owner-dot owner-dot--sub owner-dot--static',
         style: { background: soloColor, borderColor: soloColor } });
@@ -464,18 +484,18 @@ function addSubRow(expenseId, currency, people = []) {
 }
 
 function emojiPicker(expenseId) {
-  const free = h('input', { class: 'field emoji-free', type: 'text', maxlength: 4, placeholder: t.home.emojiPlaceholder, 'aria-label': t.home.emojiAria });
+  const free = h('input', { class: 'field emoji-free', type: 'text', placeholder: t.home.emojiPlaceholder, 'aria-label': t.home.emojiAria });
   free.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && free.value.trim()) pickEmoji(expenseId, free.value.trim());
   });
 
   const grid = h('div', { class: 'emoji-grid' },
-    ...EMOJIS.map((em) => h('button', { class: 'emoji-cell', type: 'button', onClick: () => pickEmoji(expenseId, em) }, em)),
+    ...EMOJIS.map((em, i) => h('button', { class: 'emoji-cell', type: 'button', dataset: i === 0 ? { key: POPUP_KEY } : null, onClick: () => pickEmoji(expenseId, em) }, em)),
   );
 
   return fragment(
     h('div', { class: 'picker-backdrop', onClick: () => togglePicker(expenseId) }),
-    h('div', { class: 'emoji-pop' },
+    h('div', { class: 'emoji-pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.home.iconTitle },
       grid,
       h('div', { class: 'emoji-free-row' }, free, h('button', { class: 'btn btn--sub', type: 'button', onClick: () => { if (free.value.trim()) pickEmoji(expenseId, free.value.trim()); } }, t.home.emojiOk)),
     ),
@@ -489,15 +509,15 @@ const expenseDraft = { name: '', amount: '', category: 'need' };
 
 function addExpenseCard() {
   const d = expenseDraft;
-  const nameInput = h('input', { class: 'field', type: 'text', value: d.name, placeholder: t.home.expenseNamePlaceholder, 'aria-label': t.home.expenseNameNewAria });
+  const nameInput = h('input', { class: 'field', type: 'text', value: d.name, placeholder: t.home.expenseNamePlaceholder, 'aria-label': t.home.expenseNameNewAria, dataset: { key: 'new-name' } });
   nameInput.addEventListener('input', () => { d.name = nameInput.value; });
-  const amountInput = h('input', { class: 'field field--num', type: 'text', inputmode: 'decimal', value: d.amount, placeholder: '0', 'aria-label': t.home.expenseAmountNewAria });
-  amountInput.addEventListener('input', () => { d.amount = amountInput.value; });
+  const amountInput = h('input', { class: 'field field--num', type: 'text', inputmode: 'decimal', value: d.amount, placeholder: '0', 'aria-label': t.home.expenseAmountNewAria, dataset: { key: 'new-amount' } });
+  amountInput.addEventListener('input', () => { d.amount = amountInput.value; amountInput.removeAttribute('aria-invalid'); });
 
   // Control segmentat: toate cele 3 categorii vizibile, cea aleasa evidentiata.
   // Mai clar decat o pastila care cicleaza la tap (oamenii nu stiau ca se poate schimba).
   const catOptions = CAT_CYCLE.map((c) => h('button', {
-    class: `cat-opt cat-opt--${c} ${c === d.category ? 'is-active' : ''}`, type: 'button',
+    class: `cat-opt cat-opt--${c} ${c === d.category ? 'is-active' : ''}`, type: 'button', dataset: { key: `new-cat:${c}` },
     'aria-pressed': String(c === d.category),
   }, CAT_LABEL[c]));
   catOptions.forEach((btn, i) => btn.addEventListener('click', () => {
@@ -513,13 +533,12 @@ function addExpenseCard() {
   const submit = () => {
     const name = d.name.trim();
     if (!name) { nameInput.focus(); return; }
-    // Golim ciorna INAINTE de addExpense (care re-randeaza sincron), altfel noul input
-    // ar ramane cu textul vechi.
-    const payload = { name, amount: draftAmount(d.amount), category: d.category };
+    const amount = readDraftAmount(amountInput);
+    if (amount === null) return;
+    const payload = { name, amount, category: d.category };
     d.name = ''; d.amount = ''; d.category = 'need';
     actions.addExpense(payload);
-    // Re-focus pe nume dupa re-randare, pentru adaugare rapida in serie.
-    setTimeout(() => { const el = document.querySelector('.add-card .field'); if (el) el.focus(); }, 0);
+    requestRender('new-name'); // inapoi pe nume, pentru adaugare rapida in serie
   };
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') amountInput.focus(); });
   amountInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
@@ -533,7 +552,7 @@ function addExpenseCard() {
       h('span', { class: 'add-hint' }, t.home.categoryLabel),
       catSelect,
     ),
-    h('button', { class: 'btn btn--primary btn--add', type: 'button', onClick: submit }, t.home.add),
+    h('button', { class: 'btn btn--primary btn--add', type: 'button', dataset: { key: 'new-add' }, onClick: submit }, t.home.add),
   );
 }
 

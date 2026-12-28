@@ -91,6 +91,20 @@ export function computeBudget(state) {
 }
 
 /**
+ * Verdictul unei categorii fata de tinta ei. `goodWhenUnder`: true pentru nevoi si
+ * dorinte (tinta e un plafon), false pentru economii (tinta e un minim).
+ * Tinta poate avea zecimale (20% din 1003), dar sumele sunt intregi: o diferenta mai
+ * mica de o unitate inseamna "exact la tinta".
+ * Returneaza { ok, exact, gap }, cu gap = diferenta in unitati intregi.
+ */
+export function bucketVerdict({ actual, target }, goodWhenUnder) {
+  const diff = actual - target;
+  const gap = Math.floor(Math.abs(diff) + 1e-6); // 1e-6: 0.3 * venit nu e mereu exact
+  const exact = gap === 0;
+  return { ok: exact || (goodWhenUnder ? diff < 0 : diff > 0), exact, gap };
+}
+
+/**
  * Cine cat plateste din cheltuieli (need+want), tinand cont de proprietar:
  *   - cheltuielile/partile fara proprietar (comune) se impart PROPORTIONAL cu venitul
  *   - cele cu proprietar sunt platite INTEGRAL de acea persoana

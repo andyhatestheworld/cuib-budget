@@ -1,16 +1,18 @@
 // core/format.js
-// Functii pure de formatare pentru afisare. Fara DOM, fara stare globala,
-// ca sa fie usor de testat separat.
+// Functii pure de formatare si citire a sumelor. Fara DOM, ca sa fie usor de testat separat.
+// Din i18n vine doar separatorul de mii al limbii active.
 
-/** Formateaza un numar intreg cu separator de mii: 12500 -> "12.500" */
-export function formatNumber(value) {
+import { t } from '../i18n.js';
+
+/** Formateaza un numar intreg cu separator de mii: 12500 -> "12.500" (ro) sau "12,500" (en) */
+export function formatNumber(value, separator = t.thousands) {
   const n = Math.round(Number(value) || 0);
   const sign = n < 0 ? '-' : '';
-  return sign + Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return sign + Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
 
-/** Formateaza o suma cu moneda: formatMoney(12500, "lei") -> "12.500 lei" */
-export function formatMoney(value, currency = 'lei') {
+/** Formateaza o suma cu moneda: formatMoney(12500, "RON") -> "12.500 RON" */
+export function formatMoney(value, currency) {
   return `${formatNumber(value)} ${currency}`;
 }
 
@@ -24,43 +26,67 @@ export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+/** Primele `max` caractere asa cum le vede omul: un emoji compus (👨‍👩‍👧) e unul singur, nu se taie. */
+export function clipIcon(text, max = 4) {
+  return graphemes(String(text).trim()).slice(0, max).join('');
+}
+
+/** Cate caractere vede omul in text */
+export function visibleLength(text) {
+  return graphemes(String(text)).length;
+}
+
+function graphemes(text) {
+  if (typeof Intl === 'undefined' || !Intl.Segmenter) return Array.from(text);
+  return Array.from(new Intl.Segmenter().segment(text), (s) => s.segment);
+}
+
+/**
+ * Citeste un numar scris de mana, in stil romanesc sau englezesc:
+ *   "12.500", "12,500" -> 12500   (grupuri de exact 3 cifre = separator de mii)
+ *   "12,5", "12.5"     -> 12.5
+ *   "1.234,56"         -> 1234.56 (cand apar ambele, ultimul e cel zecimal)
+ * Sumele sunt intregi, deci "1.500" inseamna mereu o mie cinci sute, nu unu si jumatate.
+ */
+function parseNumber(token) {
+  if (/^\d+$/.test(token)) return Number(token);
+  if (/^[1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)$/.test(token)) return Number(token.replace(/[.,]/g, ''));
+  if (/^\d*[.,]\d+$/.test(token)) return Number(token.replace(',', '.'));
+  if (/^[1-9]\d{0,2}(?:\.\d{3})+,\d+$/.test(token)) return Number(token.replace(/\./g, '').replace(',', '.'));
+  if (/^[1-9]\d{0,2}(?:,\d{3})+\.\d+$/.test(token)) return Number(token.replace(/,/g, ''));
+  return NaN;
+}
+
 /**
  * Evalueaza o expresie aritmetica simpla (+ - * /) IN SIGURANTA, fara eval/Function.
- * Ex: "50+30" -> 80, "3*15" -> 45, "100-10-5" -> 85. Numar simplu -> el insusi.
- * Intoarce NaN daca expresia e invalida (apelantul decide ce face atunci).
+ * Ex: "50+30" -> 80, "3*15" -> 45, "-5+10" -> 5, "1.500+200" -> 1700.
+ * Camp gol -> 0. Intoarce NaN daca expresia e invalida (apelantul decide ce face atunci).
  */
 export function evalExpression(input) {
-  const s = String(input).trim();
+  const s = String(input).trim().replace(/(\d)\s(?=\d{3}(?!\d))/g, '$1'); // "12 500" -> "12500"
   if (s === '') return 0;
-  if (/^-?\d*\.?\d+$/.test(s)) return Number(s);        // numar simplu (posibil negativ)
-  if (!/^[\d.\s+*/-]+$/.test(s)) return NaN;            // doar cifre, . spatii si + - * /
-  const tokens = s.match(/\d*\.?\d+|[+*/-]/g);
-  if (!tokens) return NaN;
+  const tokens = s.match(/[\d.,]+|[^\s\d.,]/g) ?? [];
+  let pos = 0;
 
-  // Pas 1: rezolva * si / (precedenta mai mare)
-  const pass1 = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t === '*' || t === '/') {
-      const prev = pass1.pop();
-      const next = Number(tokens[++i]);
-      if (typeof prev !== 'number' || !Number.isFinite(next)) return NaN;
-      pass1.push(t === '*' ? prev * next : prev / next);
-    } else if (t === '+' || t === '-') {
-      pass1.push(t);
-    } else {
-      pass1.push(Number(t));
+  // numar, cu semn optional in fata
+  const factor = () => {
+    let sign = 1;
+    if (tokens[pos] === '-' || tokens[pos] === '+') sign = tokens[pos++] === '-' ? -1 : 1;
+    return sign * parseNumber(tokens[pos++] ?? '');
+  };
+  // * si / (precedenta mai mare)
+  const term = () => {
+    let value = factor();
+    while (tokens[pos] === '*' || tokens[pos] === '/') {
+      value = tokens[pos++] === '*' ? value * factor() : value / factor();
     }
-  }
+    return value;
+  };
 
-  // Pas 2: rezolva + si - (de la stanga la dreapta)
-  let result = pass1[0];
-  if (typeof result !== 'number') return NaN;
-  for (let i = 1; i < pass1.length; i += 2) {
-    const op = pass1[i];
-    const val = pass1[i + 1];
-    if ((op !== '+' && op !== '-') || typeof val !== 'number') return NaN;
-    result = op === '+' ? result + val : result - val;
+  // + si -, de la stanga la dreapta
+  let result = term();
+  while (tokens[pos] === '+' || tokens[pos] === '-') {
+    result = tokens[pos++] === '+' ? result + term() : result - term();
   }
-  return Number.isFinite(result) ? result : NaN;
+  return pos === tokens.length && Number.isFinite(result) ? result : NaN;
 }

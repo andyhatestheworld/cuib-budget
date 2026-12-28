@@ -15,17 +15,42 @@ export function alertDialog(message, { okLabel = t.common.ok, title } = {}) {
   return openDialog({ message, title, okLabel, showCancel: false }).then(() => undefined);
 }
 
+// Partea comuna: afiseaza cardul peste pagina, tine focusul in el si il da inapoi la final.
+// Esc sau un click in afara inchid cu `dismissValue`. Enter NU e tratat aici: butonul
+// focalizat il primeste oricum, iar un Enter pe "Nu" trebuie sa insemne "Nu".
+function present(card, { label, focus, dismissValue, resolve }) {
+  const opener = document.activeElement;
+  const onKey = (e) => {
+    if (e.key === 'Escape') { close(dismissValue); return; }
+    if (e.key !== 'Tab') return;
+    const buttons = [...card.querySelectorAll('button')];
+    const i = buttons.indexOf(document.activeElement);
+    const next = buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length];
+    e.preventDefault();
+    next.focus();
+  };
+  const close = (result) => {
+    document.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    resolve(result);
+  };
+  const backdrop = h('div', {
+    class: 'dlg-backdrop',
+    onClick: (e) => { if (e.target === backdrop) close(dismissValue); },
+  }, card);
+
+  if (label) card.setAttribute('aria-label', label);
+  document.body.appendChild(backdrop);
+  document.addEventListener('keydown', onKey);
+  card.querySelector(focus).focus();
+  return close;
+}
+
 // Meniu de alegere: intoarce valoarea optiunii alese, sau null la anulare.
 // options: [{ label, value, danger }]
 export function chooseDialog({ title, message, options }) {
   return new Promise((resolve) => {
-    const onKey = (e) => { if (e.key === 'Escape') close(null); };
-    const close = (result) => {
-      document.removeEventListener('keydown', onKey);
-      backdrop.remove();
-      resolve(result);
-    };
-
     const card = h('div', { class: 'dlg-card', role: 'dialog', 'aria-modal': 'true' },
       title ? h('div', { class: 'dlg-title' }, title) : null,
       message ? h('div', { class: 'dlg-msg' }, message) : null,
@@ -40,32 +65,14 @@ export function chooseDialog({ title, message, options }) {
       ),
     );
 
-    const backdrop = h('div', {
-      class: 'dlg-backdrop',
-      onClick: (e) => { if (e.target === backdrop) close(null); },
-    }, card);
-
-    document.body.appendChild(backdrop);
-    document.addEventListener('keydown', onKey);
-    const first = card.querySelector('.dlg-choice');
-    if (first) first.focus();
+    const close = present(card, { label: title, focus: '.dlg-choice', dismissValue: null, resolve });
   });
 }
 
 function openDialog({ message, title, okLabel, cancelLabel, danger, showCancel }) {
   return new Promise((resolve) => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') close(false);
-      else if (e.key === 'Enter') close(true);
-    };
-    const close = (result) => {
-      document.removeEventListener('keydown', onKey);
-      backdrop.remove();
-      resolve(result);
-    };
-
     const okBtn = h('button', {
-      class: `dlg-btn ${danger ? 'dlg-btn--danger' : 'dlg-btn--primary'}`,
+      class: `dlg-btn dlg-ok ${danger ? 'dlg-btn--danger' : 'dlg-btn--primary'}`,
       type: 'button', onClick: () => close(true),
     }, okLabel);
 
@@ -80,13 +87,6 @@ function openDialog({ message, title, okLabel, cancelLabel, danger, showCancel }
       ),
     );
 
-    const backdrop = h('div', {
-      class: 'dlg-backdrop',
-      onClick: (e) => { if (e.target === backdrop) close(false); },
-    }, card);
-
-    document.body.appendChild(backdrop);
-    document.addEventListener('keydown', onKey);
-    okBtn.focus();
+    const close = present(card, { label: title, focus: '.dlg-ok', dismissValue: false, resolve });
   });
 }

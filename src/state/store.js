@@ -4,10 +4,19 @@
 
 import { createStore } from '../lib/store.js';
 import { freshSeed, PERSON_COLORS } from '../data/seed.js';
+import { clipIcon } from '../core/format.js';
 import { t } from '../i18n.js';
 
 // Ordinea de ciclare a categoriilor unei cheltuieli
 const CATEGORY_CYCLE = ['need', 'want', 'save'];
+
+// Peste atat, numerele nu mai incap nicaieri si isi pierd precizia.
+const MAX_AMOUNT = 1e12;
+
+// Culoarea ajunge in stilul paginii: acceptam doar coduri hex, ca un fisier importat
+// sa nu poata strecura altceva (ex: url(...) catre un server strain).
+const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
+const SAFE_ID = /^[a-z0-9][\w-]{0,39}$/i;
 
 /**
  * Valideaza si repara starea incarcata din localStorage. Intoarce o stare
@@ -18,13 +27,22 @@ function sanitizeState(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (!Array.isArray(raw.people) || !Array.isArray(raw.expenses)) return null;
 
+  // Id-urile trebuie sa fie unice: doua cheltuieli cu acelasi id s-ar sterge impreuna.
+  const seen = new Set();
+  const cleanId = (id, prefix) => {
+    const ok = typeof id === 'string' && SAFE_ID.test(id) && !seen.has(id);
+    const clean = ok ? id : uid(prefix);
+    seen.add(clean);
+    return clean;
+  };
+
   const people = raw.people
     .filter((p) => p && typeof p === 'object')
     .map((p, i) => ({
-      id: typeof p.id === 'string' ? p.id : uid('p'),
+      id: cleanId(p.id, 'p'),
       name: String(p.name ?? t.defaults.person).trim() || t.defaults.person,
-      amount: Math.max(0, toInt(p.amount)),
-      color: typeof p.color === 'string' ? p.color : PERSON_COLORS[i % PERSON_COLORS.length],
+      amount: toAmount(p.amount),
+      color: HEX_COLOR.test(p.color) ? p.color : PERSON_COLORS[i % PERSON_COLORS.length],
     }));
   if (people.length === 0) return null; // avem nevoie de cel putin o persoana
 
@@ -38,15 +56,15 @@ function sanitizeState(raw) {
         ? e.items
             .filter((it) => it && typeof it === 'object')
             .map((it) => ({
-              id: typeof it.id === 'string' ? it.id : uid('i'),
+              id: cleanId(it.id, 'i'),
               name: String(it.name ?? t.defaults.part).trim() || t.defaults.part,
-              amount: Math.max(0, toInt(it.amount)),
+              amount: toAmount(it.amount),
               personId: cleanOwner(it.personId),
             }))
         : null;
       const base = {
-        id: typeof e.id === 'string' ? e.id : uid('e'),
-        icon: typeof e.icon === 'string' ? e.icon.slice(0, 4) : '💸',
+        id: cleanId(e.id, 'e'),
+        icon: (typeof e.icon === 'string' && clipIcon(e.icon)) || '💸',
         name: String(e.name ?? t.defaults.expense).trim() || t.defaults.expense,
         category: CATEGORY_CYCLE.includes(e.category) ? e.category : 'need',
         personId: cleanOwner(e.personId),
@@ -55,13 +73,13 @@ function sanitizeState(raw) {
         base.items = items;
         base.amount = items.reduce((sum, it) => sum + it.amount, 0);
       } else {
-        base.amount = Math.max(0, toInt(e.amount));
+        base.amount = toAmount(e.amount);
       }
       return base;
     });
 
   return {
-    currency: typeof raw.currency === 'string' ? raw.currency : 'RON',
+    currency: (typeof raw.currency === 'string' && raw.currency.trim().slice(0, 8)) || 'RON',
     month: String(raw.month ?? '').trim() || freshSeed().month,
     people,
     expenses,
@@ -103,7 +121,7 @@ export function setPersonName(id, name) {
 export function setPersonAmount(id, amount) {
   store.update((s) => {
     const p = s.people.find((x) => x.id === id);
-    if (p) p.amount = Math.max(0, toInt(amount));
+    if (p) p.amount = toAmount(amount);
   });
 }
 
@@ -140,7 +158,7 @@ export function addExpense({ name, amount, category = 'need', icon = '💸' }) {
       id: uid('e'),
       icon,
       name: String(name).trim() || t.defaults.expense,
-      amount: Math.max(0, toInt(amount)),
+      amount: toAmount(amount),
       category: CATEGORY_CYCLE.includes(category) ? category : 'need',
     });
   });
@@ -149,7 +167,7 @@ export function addExpense({ name, amount, category = 'need', icon = '💸' }) {
 export function setExpenseAmount(id, amount) {
   store.update((s) => {
     const e = s.expenses.find((x) => x.id === id);
-    if (e) e.amount = Math.max(0, toInt(amount));
+    if (e) e.amount = toAmount(amount);
   });
 }
 
@@ -170,7 +188,8 @@ export function setExpenseName(id, name) {
 export function setExpenseIcon(id, icon) {
   store.update((s) => {
     const e = s.expenses.find((x) => x.id === id);
-    if (e && icon) e.icon = String(icon).slice(0, 4);
+    const clean = clipIcon(icon);
+    if (e && clean) e.icon = clean;
   });
 }
 
@@ -199,7 +218,7 @@ export function duplicateExpense(id) {
     const copy = {
       ...src,
       id: uid('e'),
-      name: `${src.name} (copie)`,
+      name: `${src.name} (${t.home.copySuffix})`,
       items: Array.isArray(src.items)
         ? src.items.map((it) => ({ ...it, id: uid('i') }))
         : undefined,
@@ -218,14 +237,14 @@ export function addSubItem(expenseId, { name, amount, personId = null }) {
     if (!e) return;
     if (!Array.isArray(e.items)) e.items = [];
     // Cand incepi sa detaliezi o cheltuiala care avea deja o suma directa,
-    // pastreaz-o ca prima parte ca sa nu se piarda.
-    if (e.items.length === 0 && toInt(e.amount) > 0) {
-      e.items.push({ id: uid('i'), name: t.defaults.unspecified, amount: toInt(e.amount), personId: null });
+    // pastreaz-o ca prima parte, cu tot cu proprietar, ca sa nu se piarda.
+    if (e.items.length === 0 && toAmount(e.amount) > 0) {
+      e.items.push({ id: uid('i'), name: t.defaults.unspecified, amount: toAmount(e.amount), personId: e.personId || null });
     }
     e.items.push({
       id: uid('i'),
       name: String(name).trim() || t.defaults.part,
-      amount: Math.max(0, toInt(amount)),
+      amount: toAmount(amount),
       personId: personId || null,
     });
     syncAmount(e);
@@ -244,7 +263,7 @@ export function setSubItemAmount(expenseId, itemId, amount) {
     const e = s.expenses.find((x) => x.id === expenseId);
     const it = e && e.items && e.items.find((y) => y.id === itemId);
     if (it) {
-      it.amount = Math.max(0, toInt(amount));
+      it.amount = toAmount(amount);
       syncAmount(e);
     }
   });
@@ -294,9 +313,10 @@ export function resetAll() {
 }
 
 // --- Backup ---
-// Copie serializabila a starii curente (pentru export/download).
+// Copie serializabila a starii curente (pentru export/download). Versiunea formatului
+// lasa loc unei conversii daca structura se schimba vreodata.
 export function exportState() {
-  return structuredClone(store.get());
+  return { app: 'cuib', version: 1, ...structuredClone(store.get()) };
 }
 
 // Incarca o stare din backup: o validam/reparam intai; daca e valida o aplicam.
@@ -314,9 +334,9 @@ function toNum(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-// Sumele sunt in lei intregi: rotunjim la introducere, ca sa nu existe jumatati de leu.
-function toInt(v) {
-  return Math.round(toNum(v));
+// Sumele sunt intregi si pozitive: rotunjim la introducere, ca sa nu existe jumatati de leu.
+function toAmount(v) {
+  return Math.min(MAX_AMOUNT, Math.max(0, Math.round(toNum(v))));
 }
 
 function uid(prefix) {

@@ -5,19 +5,20 @@
 // e display:none) si apare doar la printare (vezi @media print in styles.css).
 
 import { h } from '../lib/dom.js';
-import { computeBudget, paymentSplit, expenseAmount, expenseOwnerId } from '../core/budget.js';
+import { verdictText } from '../components/ui.js';
+import { computeBudget, paymentSplit, expenseAmount, expenseOwnerId, bucketVerdict } from '../core/budget.js';
 import { formatMoney, formatPercent } from '../core/format.js';
 import { t } from '../i18n.js';
 
 export function saveReport(state) {
+  document.querySelector('.report-page')?.remove(); // ramas de la o printare fara `afterprint`
   const node = buildReport(state);
   document.body.appendChild(node);
   // Numele implicit al PDF-ului salvat vine din document.title: il setam pe durata printarii.
-  const prevTitle = document.title;
   document.title = `${t.appName} - ${t.report.title(state.month)}`;
   const cleanup = () => {
     node.remove();
-    document.title = prevTitle;
+    document.title = t.docTitle;
     window.removeEventListener('afterprint', cleanup);
   };
   window.addEventListener('afterprint', cleanup);
@@ -70,7 +71,7 @@ function buildReport(state) {
         ruleRow(t.catPlural.save, b.rule.savings, cur, false, b.income),
       ]),
 
-      h('footer', { class: 'report-foot' }, t.report.generated(new Date().toLocaleDateString('ro-RO'))),
+      h('footer', { class: 'report-foot' }, t.report.generated(new Date().toLocaleDateString(t.dateLocale))),
     ),
   );
 }
@@ -145,13 +146,9 @@ function reportLine(left, right, extra = '') {
 
 function ruleRow(name, data, cur, goodWhenUnder, income) {
   const pct = data.target > 0 ? formatPercent(Math.min(data.actual / data.target, 1)) : '0%';
-  const ok = goodWhenUnder ? data.actual <= data.target + 1 : data.actual >= data.target - 1;
-  const gap = formatMoney(Math.round(Math.abs(data.actual - data.target)), cur);
-  let status = '';
-  if (income > 0) {
-    if (goodWhenUnder) status = ok ? t.rule.statusUnder(gap) : t.rule.statusOver(gap);
-    else status = ok ? t.rule.statusSaveOk(gap) : t.rule.statusSaveUnder(gap);
-  }
+  const verdict = bucketVerdict(data, goodWhenUnder);
+  const { ok } = verdict;
+  const status = income > 0 ? verdictText(verdict, goodWhenUnder, cur) : '';
   return h('div', { class: 'report-rule-row' },
     h('div', { class: 'report-rule-head' },
       h('span', null, name),
