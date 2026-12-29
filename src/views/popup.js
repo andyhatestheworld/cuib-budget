@@ -64,7 +64,7 @@ if (typeof document !== 'undefined') {
     if (!current || document.querySelector('.dlg-backdrop')) return;
     if (e.key === 'Escape') { closePopup(); return; }
     if (e.key !== 'Tab') return;
-    const all = [...document.querySelectorAll('.sheet button, .sheet input, .sheet select')].filter((el) => !el.disabled);
+    const all = [...document.querySelectorAll('.sheet button, .sheet input, .sheet select, .sheet a')].filter((el) => !el.disabled);
     const i = all.indexOf(document.activeElement);
     const edge = e.shiftKey ? i <= 0 : i === all.length - 1;
     if (!edge) return;

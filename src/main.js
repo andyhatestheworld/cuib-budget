@@ -4,6 +4,7 @@ import { setRenderer, requestRender } from './lib/render-bus.js';
 import { confirmDialog, alertDialog, chooseDialog } from './lib/dialog.js';
 import { showToast, hideToast } from './lib/toast.js';
 import { popup } from './views/popup.js';
+import { openTips } from './views/tips.js';
 import { store, budget, undo, redo, canUndo, setCurrency, resetToDemo, startEmpty, hasOwnData, keepOwnData, hideDemoNote, exportState, importState } from './state/store.js';
 import { home } from './views/home.js';
 import { rule } from './views/rule.js';
@@ -30,6 +31,7 @@ async function openMenu() {
     compact: true,
     options: [
       { label: m.report, value: () => saveReport(budget()) },
+      { label: m.tips, value: () => openTips() },
       { label: m.save, value: downloadJson },
       { label: m.load, value: doImport },
       'sep',

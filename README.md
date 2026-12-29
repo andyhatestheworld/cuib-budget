@@ -39,6 +39,7 @@ It also does the one thing I kept wanting: split shared costs fairly between peo
 | **My months** | Move between months with the arrows, or press the name of the month for the whole list. Start the next month from the last one, with the same expenses or with the income only. Every month stays there to look back at. |
 | **Who pays what** | With two or more people, shared expenses are divided in proportion to income, and personal ones are paid in full by their owner. Exact to the last coin. |
 | **The 50-30-20 screen** | A donut of your real split and a verdict in money, not just percentages: "700 too much", "put aside 400 more to reach 20%". |
+| **Tips with sources** | Ten short, general budgeting tips, each with a link to the public institution it comes from. See [Sources](#sources-of-the-tips). |
 | **PDF report** | A clean summary of the month (income, who pays what, expenses, the 50-30-20 rule), ready to save as PDF and send to anyone. |
 | **Save / Load** | All your months as a `.json` file, to back it up or move it to another device. Anything loaded is checked first. |
 
@@ -96,7 +97,7 @@ To install it as an app, use **Install** in the address bar of Chrome or Edge, o
 ## Your data
 
 - **It stays in this browser.** It is saved in `localStorage` for this site only. Clearing the site's data, or using another browser, device or address, means starting over, so use **Save** to keep a copy.
-- **No other server is contacted.** Even the font is part of the app.
+- **No other server is contacted** unless you press a link, for example the source of a tip. Even the font is part of the app.
 - **Loaded files are checked.** A `.json` file is rebuilt field by field: wrong types are repaired, unknown keys are dropped, and a color can only be a color. A file that is not a Cuib budget is refused without touching your data.
 - **The format has a version** (`"version": 2`). Files from the first version, which had a single month, still load.
 - **The app on an iPhone home screen has its own storage**, separate from Safari. Use **Save** in one and **Load** in the other to move your budget. Safari can also clear the data of a site you have not opened for a while, so keep a copy.
@@ -107,7 +108,7 @@ To install it as an app, use **Install** in the address bar of Chrome or Edge, o
 - **Undo lasts until you close or reload the page.**
 - **Whole amounts only.** Everything is rounded as you type it: a budget does not need coins.
 - **Savings are not part of "who pays what".** Only Needs and Wants are split between people; Savings count in the total and in the 50-30-20 rule.
-- **50-30-20 is a guideline, not financial advice.** On a small income or in an expensive city, needs can go over 50% with nothing done wrong.
+- **50-30-20 is a guideline, and nothing here is financial advice.** On a small income or in an expensive city, needs can go over 50% with nothing done wrong. The US consumer agency that teaches the rule says it too: "Not everyone can follow it" ([CFPB](https://files.consumerfinance.gov/f/documents/cfpb_building_block_activities_analyzing-budgets_guide.pdf)).
 
 ## Project structure
 
@@ -124,7 +125,7 @@ cuib-budget/
 |   +-- lib/              # DOM helper, store with undo, render scheduling, dialogs, messages
 |   +-- views/            # the budget, the add / edit window, the 50-30-20 screen, the report
 |   +-- components/       # the fields you type in, small reusable pieces
-|   +-- data/             # example budget, emoji list, icon suggestions
+|   +-- data/             # example budget, emoji list, icon suggestions, the sources of the tips
 +-- test/                 # npm test
 +-- public/               # copied as is into the build: app manifest, icons, the font's license
 +-- .github/workflows/
@@ -148,11 +149,35 @@ cuib-budget/
 - **Edge cases**: zero income, very large numbers, an empty budget, one person versus several, a month that goes over.
 - **In the browser**: widths from a 320 px phone to a desktop, both themes, keyboard use, text contrast (4.5:1 or better), the size of touch targets, printed PDFs, opening with no connection, and a clean console with no request to any other server. This was done in Chrome; Firefox and Safari have not been tested yet.
 
+## Sources of the tips
+
+The tips are general education, written in our own words. Only public institutions count as a source: central banks, regulators, governments and the EU. Each page was opened and read on **29 December 2026**; figures can change, so check the page too.
+
+| Tip | Source |
+| --- | --- |
+| Cover essentials first, then plan the rest | [EBA, ESMA and EIOPA](https://www.eba.europa.eu/sites/default/files/2024-10/85eadec5-f197-4909-b909-c13e3480c21a/2023.0815_RO_02.pdf), the EU financial supervisors, factsheet on inflation and interest rates (PDF, in Romanian) |
+| 50/30/20 is a guide, not a rule for everyone | [ASF](https://edutime.ro/cum-sa-iti-echilibrezi-bugetul-personal/), the Romanian financial regulator (in Romanian); [CFPB](https://files.consumerfinance.gov/f/documents/cfpb_building_block_activities_analyzing-budgets_guide.pdf), USA, teacher guide (PDF) |
+| Compare the plan with what you spent, every month | [FCAC](https://www.canada.ca/en/financial-consumer-agency/services/make-budget.html), Canada |
+| Save when the money comes in | [FDIC](https://www.fdic.gov/consumer-resource-center/2024-01/starting-small-can-lead-big-savings), USA |
+| Build a reserve of 3 to 6 months of expenses, starting small | [BNR](https://www.bnr.ro/23876-educatie-financiara-pe-intelesul-tuturor), the Romanian central bank, under "Cum ne organizăm bugetul personal?" (in Romanian); [CFPB](https://www.consumerfinance.gov/an-essential-guide-to-building-an-emergency-fund/), USA, on starting small |
+| Divide yearly costs by 12 | [CCPC](https://www.ccpc.ie/manage-your-money/day-to-day-finances/budgeting-resources/building-your-personal-budget-plan), Ireland |
+| With a changing income, save in the good months | [Office of the Superintendent of Bankruptcy](https://ised-isde.canada.ca/site/office-superintendent-bankruptcy/en/making-your-budget), Canada |
+| Shared costs can be split 50/50 or by income | [FCAC](https://www.canada.ca/en/financial-consumer-agency/services/living-as-couple.html), Canada |
+| Everyday expenses on credit are a warning sign | [CCPC](https://www.ccpc.ie/manage-your-money/financial-education-resources/money-matters/money-matters-short-course/taking-control-of-your-money/lesson-13-spot-the-signs-of-debt), Ireland |
+| Bank deposits in Romania are guaranteed up to 100,000 euros per person, per bank | [FGDB](https://fgdb.ro/), the Romanian deposit guarantee fund (in Romanian) |
+
+Free help in Romania: [CSALB](https://csalb.ro/proceduri-2/) for disputes with a bank or a lender, and [ANPC](https://www.anpc.ro/insolventa-persoane-fizice) for personal insolvency.
+
+Two things worth knowing:
+
+- **Official figures for a reserve differ.** BNR and [FCAC](https://www.canada.ca/en/financial-consumer-agency/services/savings-investments/setting-up-emergency-funds.html) say 3 to 6 months of expenses, while [ASF](https://edutime.ro/de-ce-ai-nevoie-de-un-fond-de-rezerva/) and the FDIC page above say at least 6. The app shows the figure of BNR.
+- **Where 50/30/20 comes from.** The formula is in the book *All Your Worth* by Elizabeth Warren and Amelia Warren Tyagi, as the [Library of Congress](https://guides.loc.gov/personal-finance/Budgeting) guide to budgeting shows. A book is not an official source, so the app cites the institutions above instead.
+
 ## Contributing
 
 Bug reports and ideas are welcome. If a number looks wrong, please attach a saved `.json` file with made-up data, **never your real budget**.
 
-To add a language, copy one of the two objects in [`src/i18n.js`](src/i18n.js), translate it and add it to `locales`. The menu switches between two languages, so a third one also needs a small list there, like the one for the currency. Before opening a pull request, run `npm test` and `npm run build`.
+To add a language, copy one of the two objects in [`src/i18n.js`](src/i18n.js), translate it and add it to `locales`. The menu switches between two languages, so a third one also needs a small list there, like the one for the currency. A new tip needs a page of a public institution that says it: add the source to [`src/data/tips.js`](src/data/tips.js) and the text, in your own words, to both languages. Before opening a pull request, run `npm test` and `npm run build`.
 
 ## How it was built
 

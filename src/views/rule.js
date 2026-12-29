@@ -4,6 +4,8 @@ import { meter, verdictText } from '../components/ui.js';
 import { formatMoney, formatNumber, formatPercent } from '../core/format.js';
 import { computeBudget, bucketVerdict } from '../core/budget.js';
 import { t } from '../i18n.js';
+import { popup } from './popup.js';
+import { openTips, tipsSheet, tipSources } from './tips.js';
 
 const BUCKETS = [
   { key: 'needs',   variant: 'need',    pct: '50%', goodWhenUnder: true },
@@ -29,7 +31,16 @@ export function rule(state) {
       ...BUCKETS.map((bk) => ruleCard(bk, b.rule[bk.key], cur, b.income)),
     ),
 
+    h('div', { class: 'card rule-note' },
+      h('strong', { class: 'tip-title' }, t.tips.items.guide.title),
+      h('span', { class: 'tip-text' }, t.tips.items.guide.text),
+      tipSources('guide'),
+      h('button', { class: 'btn btn--ghost', type: 'button', dataset: { key: 'tips' }, onClick: () => openTips('tips') }, t.tips.open),
+    ),
+
     h('p', { class: 'hint' }, t.rule.hint),
+
+    popup()?.type === 'tips' ? tipsSheet() : null,
   );
 }
 

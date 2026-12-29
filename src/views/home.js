@@ -10,6 +10,7 @@ import { computeBudget, paymentSplit, expenseAmount, expenseOwnerId } from '../c
 import { t } from '../i18n.js';
 import * as actions from '../state/store.js';
 import { popup, openPopup, closePopup, sheet } from './popup.js';
+import { tipsSheet } from './tips.js';
 import { openNewExpense, openExpense, newExpenseSheet, expenseSheet, iconClass, withUndo } from './expense-sheet.js';
 
 const GROUPS = [
@@ -43,6 +44,7 @@ function popupLayer(state) {
   if (p?.type === 'new') return newExpenseSheet(state);
   if (p?.type === 'expense') return expenseSheet(state, p.id);
   if (p?.type === 'months') return monthsSheet();
+  if (p?.type === 'tips') return tipsSheet();
   return null;
 }
 
