@@ -1,8 +1,10 @@
 // main.js - punctul de intrare: construieste shell-ul, ruteaza si re-randeaza la schimbari
-import { h, mount, fragment, svgFromString } from './lib/dom.js';
+import { h, mount, patch, fragment, svgFromString } from './lib/dom.js';
 import { setRenderer, requestRender } from './lib/render-bus.js';
 import { confirmDialog, alertDialog, chooseDialog } from './lib/dialog.js';
-import { store, resetAll, exportState, importState } from './state/store.js';
+import { showToast, hideToast } from './lib/toast.js';
+import { popup } from './views/popup.js';
+import { store, budget, undo, redo, canUndo, setCurrency, resetToDemo, startEmpty, hasOwnData, keepOwnData, hideDemoNote, exportState, importState } from './state/store.js';
 import { home } from './views/home.js';
 import { rule } from './views/rule.js';
 import { saveReport } from './views/report.js';
@@ -12,21 +14,77 @@ import { t, setLocale, currentLocale } from './i18n.js';
 const REPO_URL = 'https://github.com/andyhatestheworld/cuib-budget';
 const ICON_GITHUB = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.75.4-1.27.73-1.56-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>';
 
-// --- Iconite SVG pentru butoanele din header ---
-const ICON_EXPORT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 20h14"/></svg>';
-const ICON_IMPORT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 20h14"/></svg>';
+const ICON_MENU = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const ICON_UNDO = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 
-// --- Salvare (meniu: fisier .json sau raport PDF) ---
-async function doSave() {
+const CURRENCIES = ['RON', 'EUR', 'USD', 'GBP', 'CHF'];
+
+// --- Meniul: tot ce folosesti rar, cu nume, nu cu iconite de ghicit ---
+async function openMenu() {
+  const { currency } = budget();
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const m = t.menu;
   const choice = await chooseDialog({
-    title: t.dialogs.saveTitle,
+    title: m.title,
+    message: m.dataNote,
+    compact: true,
     options: [
-      { label: t.dialogs.jsonLabel, desc: t.dialogs.jsonDesc, value: 'json' },
-      { label: t.dialogs.reportLabel, desc: t.dialogs.reportDesc, value: 'report' },
+      { label: m.report, value: () => saveReport(budget()) },
+      { label: m.save, value: downloadJson },
+      { label: m.load, value: doImport },
+      'sep',
+      { label: m.currency, hint: currency, value: chooseCurrency },
+      { label: m.theme, hint: dark ? m.dark : m.light, value: toggleTheme },
+      { label: m.language, hint: m.languageName, value: () => { setLocale(currentLocale() === 'ro' ? 'en' : 'ro'); location.reload(); } },
+      'sep',
+      { label: m.reset, value: doReset, danger: true },
     ],
   });
-  if (choice === 'json') downloadJson();
-  else if (choice === 'report') saveReport(store.get());
+  if (choice) choice();
+}
+
+async function chooseCurrency() {
+  const { currency } = budget();
+  const all = CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES];
+  const picked = await chooseDialog({
+    title: t.menu.currency, message: t.menu.currencyNote, compact: true,
+    options: all.map((c) => ({ label: c, hint: c === currency ? '✓' : null, value: c })),
+  });
+  if (picked) setCurrency(picked);
+}
+
+// --- Exemplul ---
+// Cine incepe sa scrie direct peste exemplu ramane cu cheltuieli care nu sunt ale lui. Il
+// intrebam o singura data, intr-un moment linistit: nu cat scrie si nu peste alta fereastra.
+let demoTimer = null;
+function askAboutDemoSoon() {
+  clearTimeout(demoTimer);
+  if (hasOwnData()) demoTimer = setTimeout(askAboutDemo, 900);
+}
+
+async function askAboutDemo() {
+  const busy = popup() || document.querySelector('.dlg-backdrop') || document.activeElement?.matches('input, select');
+  if (busy) { askAboutDemoSoon(); return; }
+  if (!hasOwnData()) return;
+  const choice = await chooseDialog({
+    title: t.demoAsk.title,
+    message: t.demoAsk.message,
+    cancel: false,
+    options: [
+      { label: t.demoAsk.clear, desc: t.demoAsk.clearDesc, value: 'clear' },
+      { label: t.demoAsk.keep, value: 'keep' },
+    ],
+  });
+  if (choice === 'clear') {
+    keepOwnData();
+    showToast(t.toast.exampleCleared, { label: t.toast.undo, onClick: undo });
+  } else {
+    hideDemoNote();
+  }
+}
+
+function undoLast() {
+  if (undo()) showToast(t.toast.undone, { label: t.toast.redo, onClick: redo });
 }
 
 function downloadJson() {
@@ -56,18 +114,49 @@ async function doImport() {
     reader.onload = () => {
       let raw;
       try { raw = JSON.parse(reader.result); } catch { alertDialog(t.dialogs.importInvalidFile, { title: t.dialogs.importFailTitle }); return; }
-      if (!importState(raw)) alertDialog(t.dialogs.importInvalidData, { title: t.dialogs.importFailTitle });
+      if (!importState(raw)) { alertDialog(t.dialogs.importInvalidData, { title: t.dialogs.importFailTitle }); return; }
+      showToast(t.toast.imported, { label: t.toast.undo, onClick: undo });
     };
     reader.readAsText(file);
   });
   input.click();
 }
 
+// --- Reset: de la zero sau inapoi la exemplu ---
+async function doReset() {
+  const choice = await chooseDialog({
+    title: t.dialogs.resetTitle,
+    message: t.dialogs.resetMsg,
+    options: [
+      { label: t.dialogs.resetEmpty, desc: t.dialogs.resetEmptyDesc, value: 'empty', danger: true },
+      { label: t.dialogs.resetDemo, desc: t.dialogs.resetDemoDesc, value: 'demo', danger: true },
+    ],
+  });
+  if (!choice) return;
+  if (choice === 'empty') startEmpty();
+  else resetToDemo();
+  showToast(choice === 'empty' ? t.toast.emptied : t.toast.demoLoaded, { label: t.toast.undo, onClick: undo });
+}
+
+// --- Undo / redo din tastatura ---
+// Cat timp scrii intr-un camp, Ctrl+Z ramane al campului.
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const key = e.key.toLowerCase();
+  const isRedo = key === 'y' || (key === 'z' && e.shiftKey);
+  if (!isRedo && key !== 'z') return;
+  const el = document.activeElement;
+  if (el?.tagName === 'INPUT' && el.value !== el.defaultValue) return;
+  if (document.querySelector('.dlg-backdrop')) return;
+  e.preventDefault();
+  if (isRedo) redo();
+  else undoLast();
+});
+
 // --- Tema (light / dark) ---
 // Preferinta e separata de datele bugetului, in propria cheie de localStorage. Tema de
 // pornire o pune scriptul din <head>-ul paginii, inainte de prima desenare, ca sa nu palpaie.
 const THEME_KEY = 'cuib.theme';
-const THEME_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 
 function toggleTheme() {
   const mode = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -100,12 +189,21 @@ const navButtons = routes.map((r) =>
 
 let lastPath = null;
 
-function render() {
+function render(live = false) {
   const path = currentPath();
   const route = routes.find((r) => r.path === path);
   const switching = path !== lastPath;
 
-  mount(viewSlot, fragment(route.view(store.get()), sourceFooter()));
+  if (live) {
+    patch(viewSlot, fragment(route.view(budget()), sourceFooter()));
+    return;
+  }
+
+  // Ecranul se reconstruieste, dar fereastra deschisa ramane derulata unde era.
+  const scrolled = document.querySelector('.sheet-body')?.scrollTop ?? 0;
+  mount(viewSlot, fragment(route.view(budget()), sourceFooter()));
+  const body = document.querySelector('.sheet-body');
+  if (body) body.scrollTop = scrolled;
   for (const btn of navButtons) {
     const active = btn.dataset.path === path;
     btn.classList.toggle('is-active', active);
@@ -121,6 +219,8 @@ function render() {
   }
 }
 
+const undoBtn = h('button', { class: 'head-btn head-btn--icon', type: 'button', title: t.menu.undo, 'aria-label': t.menu.undo, onClick: undoLast }, svgFromString(ICON_UNDO));
+
 function shell() {
   return h('div', { class: 'app' },
     h('header', { class: 'app-header' },
@@ -129,26 +229,8 @@ function shell() {
         h('span', { class: 'brand-name' }, t.appName),
       ),
       h('div', { class: 'header-actions' },
-        h('button', {
-          class: 'icon-round icon-round--lang', type: 'button', title: t.header.langTitle, 'aria-label': t.header.langTitle,
-          onClick: () => { setLocale(currentLocale() === 'ro' ? 'en' : 'ro'); location.reload(); },
-        }, currentLocale().toUpperCase()),
-        h('button', {
-          class: 'icon-round', type: 'button', title: t.header.saveTitle, 'aria-label': t.header.saveTitle,
-          onClick: doSave,
-        }, svgFromString(ICON_EXPORT)),
-        h('button', {
-          class: 'icon-round', type: 'button', title: t.header.importTitle, 'aria-label': t.header.importTitle,
-          onClick: doImport,
-        }, svgFromString(ICON_IMPORT)),
-        h('button', {
-          class: 'icon-round', type: 'button', title: t.header.themeTitle, 'aria-label': t.header.themeTitle,
-          onClick: toggleTheme,
-        }, svgFromString(THEME_ICON)),
-        h('button', {
-          class: 'reset-btn', type: 'button', title: t.header.resetTitle,
-          onClick: async () => { if (await confirmDialog(t.dialogs.resetMsg, { title: t.dialogs.resetTitle, okLabel: t.dialogs.resetOk, danger: true })) resetAll(); },
-        }, t.header.reset),
+        undoBtn,
+        h('button', { class: 'head-btn', type: 'button', 'aria-haspopup': 'dialog', onClick: openMenu }, svgFromString(ICON_MENU), h('span', null, t.menu.title)),
       ),
     ),
     h('nav', { class: 'nav' }, ...navButtons),
@@ -171,7 +253,19 @@ function sourceFooter() {
 const root = document.getElementById('app');
 mount(root, shell());
 
+// Instalabila si utilizabila fara internet (doar in build; vezi src/sw.js)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* ex: mod privat - merge si fara */ });
+}
+
 setRenderer(render);
-store.subscribe(() => requestRender());
-window.addEventListener('hashchange', render);
+store.subscribe(() => {
+  hideToast(); // "Anuleaza" din mesaj se refera la ultima schimbare; dupa alta, ar anula altceva
+  undoBtn.disabled = !canUndo();
+  requestRender();
+  askAboutDemoSoon();
+});
+askAboutDemoSoon();
+undoBtn.disabled = !canUndo();
+window.addEventListener('hashchange', () => render());
 render();

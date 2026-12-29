@@ -1,6 +1,6 @@
 {
   "name": "cuib",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A monthly budget that runs entirely in your browser. Vanilla JS, zero runtime dependencies. Fair expense splitting between people, the 50-30-20 rule, a shareable PDF report, light/dark themes and RO/EN.",
   "type": "module",
   "license": "MIT",

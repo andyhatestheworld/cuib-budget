@@ -16,8 +16,15 @@ export function formatMoney(value, currency) {
   return `${formatNumber(value)} ${currency}`;
 }
 
-/** Procent intreg dintr-un raport: formatPercent(0.234) -> "23%" */
+/** Cu zecimale, pentru rezultatul unui calcul: 47.5 -> "47,50" (ro) sau "47.50" (en) */
+export function formatExact(value, separator = t.thousands) {
+  const cents = Math.round(Math.abs(value) * 100);
+  return `${formatNumber(Math.floor(cents / 100), separator)}${separator === '.' ? ',' : '.'}${String(cents % 100).padStart(2, '0')}`;
+}
+
+/** Procent intreg dintr-un raport: formatPercent(0.234) -> "23%"; peste 999% nu mai spune nimic util */
 export function formatPercent(ratio) {
+  if (Math.abs(Number(ratio)) > 9.99) return ratio > 0 ? '>999%' : '<-999%';
   return `${Math.round((Number(ratio) || 0) * 100)}%`;
 }
 
@@ -51,7 +58,8 @@ function graphemes(text) {
 function parseNumber(token) {
   if (/^\d+$/.test(token)) return Number(token);
   if (/^[1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)$/.test(token)) return Number(token.replace(/[.,]/g, ''));
-  if (/^\d*[.,]\d+$/.test(token)) return Number(token.replace(',', '.'));
+  // Cel mult doua zecimale dupa un numar intreg: "6.0000" e o suma stricata la editare, nu 6.
+  if (/^\d*[.,]\d{1,2}$|^0?[.,]\d+$/.test(token)) return Number(token.replace(',', '.'));
   if (/^[1-9]\d{0,2}(?:\.\d{3})+,\d+$/.test(token)) return Number(token.replace(/\./g, '').replace(',', '.'));
   if (/^[1-9]\d{0,2}(?:,\d{3})+\.\d+$/.test(token)) return Number(token.replace(/,/g, ''));
   return NaN;
@@ -89,4 +97,20 @@ export function evalExpression(input) {
     result = tokens[pos++] === '+' ? result + term() : result - term();
   }
   return pos === tokens.length && Number.isFinite(result) ? result : NaN;
+}
+
+export const MAX_AMOUNT = 1e12; // peste atat, numerele nu mai incap nicaieri si isi pierd precizia
+
+/**
+ * Citeste o suma scrisa intr-un camp: { value } intreg, sau { error }:
+ * 'notNumber' | 'negative' | 'tooBig'. `unfinished`: inca se scrie ("50+", "-").
+ */
+export function readAmount(text) {
+  const s = String(text).trim();
+  const n = evalExpression(s);
+  if (Number.isNaN(n)) return { error: 'notNumber', unfinished: /^-?$|[+*/.,-]$/.test(s) };
+  if (n < 0) return { error: 'negative' };
+  if (n > MAX_AMOUNT) return { error: 'tooBig' };
+  const value = Math.round(n);
+  return { value, exact: n, isMath: /\d\s*[+*/-]/.test(s), isRounded: value !== n };
 }

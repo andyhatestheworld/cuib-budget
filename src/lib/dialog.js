@@ -5,6 +5,7 @@
 //   alertDialog('Ceva n-a mers.')      -> Promise<void>
 
 import { h } from './dom.js';
+import { ignoreNextClick } from './ghost-click.js';
 import { t } from '../i18n.js';
 
 export function confirmDialog(message, { okLabel = t.common.yes, cancelLabel = t.common.no, danger = false, title } = {}) {
@@ -20,6 +21,7 @@ export function alertDialog(message, { okLabel = t.common.ok, title } = {}) {
 // focalizat il primeste oricum, iar un Enter pe "Nu" trebuie sa insemne "Nu".
 function present(card, { label, focus, dismissValue, resolve }) {
   const opener = document.activeElement;
+  ignoreNextClick();
   const onKey = (e) => {
     if (e.key === 'Escape') { close(dismissValue); return; }
     if (e.key !== 'Tab') return;
@@ -31,6 +33,7 @@ function present(card, { label, focus, dismissValue, resolve }) {
   };
   const close = (result) => {
     document.removeEventListener('keydown', onKey);
+    ignoreNextClick();
     backdrop.remove();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     resolve(result);
@@ -48,21 +51,26 @@ function present(card, { label, focus, dismissValue, resolve }) {
 }
 
 // Meniu de alegere: intoarce valoarea optiunii alese, sau null la anulare.
-// options: [{ label, value, danger }]
-export function chooseDialog({ title, message, options }) {
+// options: [{ label, desc, hint, value, danger }] sau 'sep' pentru o linie despartitoare.
+// `compact`: randuri simple, ca intr-un meniu, cu `hint` in dreapta (valoarea de acum).
+export function chooseDialog({ title, message, options, compact = false, cancel = true }) {
   return new Promise((resolve) => {
     const card = h('div', { class: 'dlg-card', role: 'dialog', 'aria-modal': 'true' },
       title ? h('div', { class: 'dlg-title' }, title) : null,
       message ? h('div', { class: 'dlg-msg' }, message) : null,
-      h('div', { class: 'dlg-choices' },
-        ...options.map((o) => h('button', {
+      h('div', { class: `dlg-choices ${compact ? 'dlg-choices--compact' : ''}`.trim() },
+        ...options.map((o) => o === 'sep' ? h('div', { class: 'dlg-sep' }) : h('button', {
           class: `dlg-choice ${o.danger ? 'dlg-choice--danger' : ''}`.trim(), type: 'button',
           onClick: () => close(o.value),
         },
           h('span', { class: 'dlg-choice-label' }, o.label),
           o.desc ? h('span', { class: 'dlg-choice-desc' }, o.desc) : null,
+          o.hint ? h('span', { class: 'dlg-choice-hint' }, o.hint) : null,
         )),
       ),
+      cancel ? h('div', { class: 'dlg-actions' },
+        h('button', { class: 'dlg-btn dlg-btn--ghost', type: 'button', onClick: () => close(null) }, t.common.cancel),
+      ) : null,
     );
 
     const close = present(card, { label: title, focus: '.dlg-choice', dismissValue: null, resolve });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evalExpression, formatNumber, clipIcon, visibleLength } from '../src/core/format.js';
+import { evalExpression, formatNumber, formatPercent, readAmount, formatExact, clipIcon, visibleLength } from '../src/core/format.js';
 
 const cases = [
   // plain numbers and empty field
@@ -17,7 +17,7 @@ for (const [input, expected] of cases) {
   test(`evalExpression(${JSON.stringify(input)}) = ${expected}`, () => assert.equal(evalExpression(input), expected));
 }
 
-for (const bad of ['abc', '5+', '*5', '5**2', '2(3)', '1/0', '0/0', '1.2.3', '12.50.000', '1,2,3', '1e5', '5 6', '--5', 'alert(1)', '.', '-']) {
+for (const bad of ['abc', '5+', '*5', '5**2', '2(3)', '1/0', '0/0', '1.2.3', '12.50.000', '6.0000', '6.0900', '12.5000', '1,2,3', '1e5', '5 6', '--5', 'alert(1)', '.', '-']) {
   test(`evalExpression(${JSON.stringify(bad)}) is rejected`, () => assert.ok(Number.isNaN(evalExpression(bad))));
 }
 
@@ -37,4 +37,26 @@ test('clipIcon counts visible characters and never cuts an emoji in half', () =>
   assert.equal(clipIcon('🏋️🏋️🏋️🏋️🏋️'), '🏋️🏋️🏋️🏋️');
   assert.equal(clipIcon('   '), '');
   assert.equal(visibleLength('👨‍👩‍👧'), 1);
+});
+
+test('readAmount says what is wrong, and rounds', () => {
+  assert.deepEqual(readAmount('50+30'), { value: 80, exact: 80, isMath: true, isRounded: false });
+  assert.deepEqual(readAmount('1.250,50'), { value: 1251, exact: 1250.5, isMath: false, isRounded: true });
+  assert.deepEqual(readAmount(''), { value: 0, exact: 0, isMath: false, isRounded: false });
+  assert.equal(readAmount('-500').error, 'negative');
+  assert.equal(readAmount('50-80').error, 'negative');
+  assert.equal(readAmount('999999999999999').error, 'tooBig');
+  assert.deepEqual(readAmount('12x'), { error: 'notNumber', unfinished: false });
+  for (const text of ['50+', '-', '12.', '3*']) assert.equal(readAmount(text).unfinished, true, text);
+});
+
+test('formatPercent stays readable for absurd ratios', () => {
+  assert.equal(formatPercent(0.234), '23%');
+  assert.equal(formatPercent(7692307.5), '>999%');
+});
+
+test('formatExact shows what a rounded sum really was', () => {
+  assert.equal(formatExact(47.5, '.'), '47,50');
+  assert.equal(formatExact(1250.5, ','), '1,250.50');
+  assert.equal(formatExact(1.999, '.'), '2,00');
 });

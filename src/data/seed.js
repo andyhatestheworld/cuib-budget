@@ -3,16 +3,11 @@
 // de limba; numele vin din i18n (t.demo), deci demo-ul e in limba activa.
 // Implicit: o singura persoana (mod individual). Se pot adauga mai multe.
 
+import { monthName } from '../core/month.js';
 import { t } from '../i18n.js';
 
 // Paleta de culori pentru persoane (discrete, mute, in ordine la adaugare)
 export const PERSON_COLORS = ['#2f76d6', '#e0447a', '#0d9488', '#e0851e', '#7c5cd6', '#0d9f5a'];
-
-// Luna curenta in limba activa, cu majuscula: "Decembrie 2026"
-function currentMonth() {
-  const m = new Intl.DateTimeFormat(t.dateLocale, { month: 'long', year: 'numeric' }).format(new Date());
-  return m.charAt(0).toUpperCase() + m.slice(1);
-}
 
 /**
  * Datele demo, construite proaspat la fiecare apel, cu numele in limba activa.
@@ -22,7 +17,7 @@ export function freshSeed() {
   const d = t.demo;
   return {
     currency: 'RON',
-    month: currentMonth(),
+    month: monthName(new Date(), t.dateLocale),
     people: [
       { id: 'p1', name: d.me, amount: 9000, color: PERSON_COLORS[0] },
     ],

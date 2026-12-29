@@ -42,11 +42,14 @@ function buildReport(state) {
         ),
       ),
 
-      multi ? section(t.report.peopleLabel,
-        state.people.map((p) => reportLine(
-          h('span', null, h('span', { class: 'report-swatch', style: { background: p.color } }), p.name),
-          formatMoney(p.amount, cur),
-        )),
+      multi || state.people.some((p) => p.incomes) ? section(t.report.peopleLabel,
+        state.people.flatMap((p) => [
+          reportLine(
+            h('span', null, multi ? h('span', { class: 'report-swatch', style: { background: p.color } }) : null, p.name),
+            formatMoney(p.amount, cur),
+          ),
+          ...(p.incomes ?? []).map((x) => reportLine(h('span', { class: 'report-part-name' }, x.name), formatMoney(x.amount, cur), 'report-line--part')),
+        ]),
       ) : null,
 
       expensesSection(state, cur, multi),

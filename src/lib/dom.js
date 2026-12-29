@@ -68,3 +68,34 @@ export function svgFromString(markup) {
   wrap.innerHTML = markup.trim();
   return wrap.firstElementChild;
 }
+
+/**
+ * Aduce continutul lui `container` la forma lui `next`, schimband doar ce difera. Campul in
+ * care se scrie acum (cu mesajul de sub el) nu e atins.
+ */
+export function patch(container, next) {
+  const olds = [...container.childNodes];
+  const news = [...next.childNodes];
+  news.forEach((n, i) => {
+    const o = olds[i];
+    if (!o) container.appendChild(n);
+    else if (!sameKind(o, n)) o.replaceWith(n);
+    else if (o.nodeType === Node.TEXT_NODE) { if (o.data !== n.data) o.data = n.data; }
+    else if (!isBeingEdited(o)) {
+      for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+      for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+      if (o.tagName === 'INPUT') o.value = n.value;
+      patch(o, n);
+    }
+  });
+  for (const o of olds.slice(news.length)) o.remove();
+}
+
+function sameKind(a, b) {
+  return a.nodeType === b.nodeType && a.nodeName === b.nodeName && a.dataset?.key === b.dataset?.key;
+}
+
+function isBeingEdited(el) {
+  const active = document.activeElement;
+  return el === active || (el === active?.parentElement && el.classList.contains('noted'));
+}
