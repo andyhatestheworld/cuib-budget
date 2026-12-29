@@ -27,12 +27,15 @@ const PLUS_SVG = arrow('M12 5v14M5 12h14');
 export function home(state) {
   const b = computeBudget(state);
   const cur = state.currency;
-  return h('section', { class: 'screen' },
-    monthNav(),
-    actions.store.get().demo ? demoNote() : null,
-    incomeHero(state, b),
-    state.people.length > 1 ? splitCard(paymentSplit(state), cur) : null,
-    ...GROUPS.map((g) => group(g, state, b)),
+  // Pe telefon totul curge pe o coloana. Pe calculator: banii in stanga, cheltuielile in dreapta.
+  return h('section', { class: 'screen screen--cols' },
+    h('div', { class: 'col-side' },
+      monthNav(),
+      actions.store.get().demo ? demoNote() : null,
+      incomeHero(state, b),
+      state.people.length > 1 ? splitCard(paymentSplit(state), cur) : null,
+    ),
+    h('div', { class: 'col-main' }, ...GROUPS.map((g) => group(g, state, b))),
     leftBar(b, cur),
     popupLayer(state),
   );

@@ -21,7 +21,7 @@ Most budgeting apps want an account, a bank connection or a subscription, and th
 | --- | --- |
 | ![The budget screen: two incomes, who pays what, and the list of expenses](preview.png) | ![The 50-30-20 screen: a donut of the real split and a verdict for each category](preview-dark.png) |
 
-It works on a phone too: one column, buttons you can hit with a thumb, and what is left always in view, with the **+ Add** button next to it. You can install it like an app, and it opens without internet.
+On a computer, the money is on the left (income, who pays what, what is left) and the expenses on the right. It works on a phone too: one column, buttons you can hit with a thumb, and what is left always in view, with the **+ Add** button next to it. You can install it like an app, and it opens without internet.
 
 <img src="preview-mobile.png" alt="Cuib running on a phone" width="300">
 
@@ -147,7 +147,7 @@ cuib-budget/
 - **Automated tests**, run on every push: the split (including 2,000 random budgets that must add up exactly), the 50-30-20 verdicts, reading and writing amounts, months, undo and redo, saving and loading, and files that are broken, foreign or crafted.
 - **By hand**, feature by feature and after every change: adding, editing and deleting, parts and owners, currency, theme, language, reorder and duplicate, the PDF report.
 - **Edge cases**: zero income, very large numbers, an empty budget, one person versus several, a month that goes over.
-- **In the browser**: widths from a 320 px phone to a desktop, both themes, keyboard use, text contrast (4.5:1 or better), the size of touch targets, printed PDFs, opening with no connection, and a clean console with no request to any other server. This was done in Chrome; Firefox and Safari have not been tested yet.
+- **In the browser**: widths from a 320 px phone to a 1920 px desktop, both themes, keyboard use, text contrast (4.5:1 or better), the size of touch targets, printed PDFs, opening with no connection, and a clean console with no request to any other server. This was done in Chrome; Firefox and Safari have not been tested yet.
 
 ## Sources of the tips
 
@@ -181,7 +181,7 @@ To add a language, copy one of the two objects in [`src/i18n.js`](src/i18n.js), 
 
 ## How it was built
 
-The first version was written in vanilla HTML, CSS and JavaScript. It was then tested, fixed and extended with the help of [Claude Code](https://claude.com/claude-code).
+Cuib is built in vanilla HTML, CSS and JavaScript, with no framework and no runtime dependencies. [Vite](https://vite.dev) puts the page together, and the tests run on the test runner that comes with Node.js.
 
 ## License
 

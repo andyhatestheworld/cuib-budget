@@ -190,6 +190,7 @@ const navButtons = routes.map((r) =>
 );
 
 let lastPath = null;
+const SCROLLERS = ['.sheet-body', '.col-side', '.col-main'];
 
 function render(live = false) {
   const path = currentPath();
@@ -201,11 +202,13 @@ function render(live = false) {
     return;
   }
 
-  // Ecranul se reconstruieste, dar fereastra deschisa ramane derulata unde era.
-  const scrolled = document.querySelector('.sheet-body')?.scrollTop ?? 0;
+  // Ecranul se reconstruieste, dar fereastra deschisa si coloanele raman derulate unde erau.
+  const scrolled = SCROLLERS.map((sel) => document.querySelector(sel)?.scrollTop ?? 0);
   mount(viewSlot, fragment(route.view(budget()), sourceFooter()));
-  const body = document.querySelector('.sheet-body');
-  if (body) body.scrollTop = scrolled;
+  SCROLLERS.forEach((sel, k) => {
+    const el = document.querySelector(sel);
+    if (el && !(switching && sel !== '.sheet-body')) el.scrollTop = scrolled[k];
+  });
   for (const btn of navButtons) {
     const active = btn.dataset.path === path;
     btn.classList.toggle('is-active', active);
@@ -227,8 +230,8 @@ function shell() {
   return h('div', { class: 'app' },
     h('header', { class: 'app-header' },
       h('div', { class: 'brand' },
-        h('span', { class: 'brand-mark' }, t.appName.slice(0, 1)),
-        h('span', { class: 'brand-name' }, t.appName),
+        h('img', { class: 'brand-mark', src: './icon.svg', width: 32, height: 32, alt: t.appName }),
+        h('span', { class: 'brand-name', 'aria-hidden': 'true' }, t.appName),
       ),
       h('div', { class: 'header-actions' },
         undoBtn,

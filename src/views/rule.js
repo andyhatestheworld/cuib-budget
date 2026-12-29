@@ -19,26 +19,27 @@ export function rule(state) {
 
   const met = BUCKETS.filter((bk) => bucketVerdict(b.rule[bk.key], bk.goodWhenUnder).ok).length;
 
-  return h('section', { class: 'screen' },
-    h('header', { class: 'screen-head screen-head--center' },
-      h('h1', { class: 'screen-title' }, t.rule.title),
-      h('p', { class: 'screen-sub' }, t.rule.sub),
+  return h('section', { class: 'screen screen--cols' },
+    h('div', { class: 'col-side' },
+      h('header', { class: 'screen-head screen-head--center' },
+        h('h1', { class: 'screen-title' }, t.rule.title),
+        h('p', { class: 'screen-sub' }, t.rule.sub),
+      ),
+      summaryCard(b, cur, met),
     ),
 
-    summaryCard(b, cur, met),
-
-    h('ul', { class: 'stack stack--lg' },
-      ...BUCKETS.map((bk) => ruleCard(bk, b.rule[bk.key], cur, b.income)),
+    h('div', { class: 'col-main' },
+      h('ul', { class: 'stack stack--lg' },
+        ...BUCKETS.map((bk) => ruleCard(bk, b.rule[bk.key], cur, b.income)),
+      ),
+      h('div', { class: 'card rule-note' },
+        h('strong', { class: 'tip-title' }, t.tips.items.guide.title),
+        h('span', { class: 'tip-text' }, t.tips.items.guide.text),
+        tipSources('guide'),
+        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { key: 'tips' }, onClick: () => openTips('tips') }, t.tips.open),
+      ),
+      h('p', { class: 'hint' }, t.rule.hint),
     ),
-
-    h('div', { class: 'card rule-note' },
-      h('strong', { class: 'tip-title' }, t.tips.items.guide.title),
-      h('span', { class: 'tip-text' }, t.tips.items.guide.text),
-      tipSources('guide'),
-      h('button', { class: 'btn btn--ghost', type: 'button', dataset: { key: 'tips' }, onClick: () => openTips('tips') }, t.tips.open),
-    ),
-
-    h('p', { class: 'hint' }, t.rule.hint),
 
     popup()?.type === 'tips' ? tipsSheet() : null,
   );
