@@ -258,6 +258,13 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* ex: mod privat - merge si fara */ });
 }
 
+// Dupa prima schimbare rugam browserul sa nu stearga datele cand ramane fara spatiu.
+// Nu la deschidere: cine doar se uita la exemplu nu are ce pierde, iar Firefox intreaba omul.
+const stopAsking = store.subscribe(() => {
+  stopAsking();
+  navigator.storage?.persist?.().catch(() => { /* refuzat: ramane ca pana acum */ });
+});
+
 setRenderer(render);
 store.subscribe(() => {
   hideToast(); // "Anuleaza" din mesaj se refera la ultima schimbare; dupa alta, ar anula altceva

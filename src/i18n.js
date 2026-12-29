@@ -16,7 +16,7 @@ const ro = {
   menu: {
     title: 'Meniu',
     undo: 'Anulează ultima schimbare',
-    dataNote: 'Datele stau doar pe acest dispozitiv, în browser. Fă-ți din când în când o copie.',
+    dataNote: 'Merge și fără internet. Datele stau doar pe acest dispozitiv, în browser: fă-ți din când în când o copie.',
     report: 'Raport PDF al lunii',
     save: 'Salvează o copie (fișier .json)',
     load: 'Încarcă o copie salvată',
@@ -213,7 +213,7 @@ const en = {
   menu: {
     title: 'Menu',
     undo: 'Undo the last change',
-    dataNote: 'Your data stays only on this device, in the browser. Save a copy from time to time.',
+    dataNote: 'Works without internet too. Your data stays only on this device, in the browser: save a copy from time to time.',
     report: 'PDF report of the month',
     save: 'Save a copy (.json file)',
     load: 'Load a saved copy',
