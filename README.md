@@ -181,7 +181,7 @@ To add a language, copy one of the two objects in [`src/i18n.js`](src/i18n.js), 
 
 ## How it was built
 
-The first version was written in vanilla HTML, CSS and JavaScript. Versions 1.1 (bug fixes, tests, GitHub Pages) and 1.2 (months, undo, offline, a clearer interface) were made with the help of [Claude Code](https://claude.com/claude-code).
+The first version was written in vanilla HTML, CSS and JavaScript. It was then tested, fixed and extended with the help of [Claude Code](https://claude.com/claude-code).
 
 ## License
 
