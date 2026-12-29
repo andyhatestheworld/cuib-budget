@@ -9,10 +9,6 @@
       <stop offset=".6" stop-color="#eceff4"/>
       <stop offset="1" stop-color="#d3d9e3"/>
     </linearGradient>
-    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1fb870"/>
-      <stop offset="1" stop-color="#0b9654"/>
-    </linearGradient>
     <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
   </defs>
   <rect width="1280" height="320" rx="24" fill="url(#bg)"/>
@@ -43,9 +39,9 @@
     <rect x="4" y="10" width="202" height="248" rx="14" fill="#000" fill-opacity=".55" filter="url(#soft)"/>
     <rect width="202" height="248" rx="14" fill="url(#paper)"/>
     <!-- total income, two people -->
-    <rect x="12" y="12" width="178" height="94" rx="10" fill="url(#hero)"/>
+    <rect x="12" y="12" width="178" height="94" rx="10" fill="#0a874c"/>
     <text x="24" y="43" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="24" font-weight="700" fill="#fff">9,000</text>
-    <g fill="#fff" fill-opacity=".18"><rect x="22" y="54" width="158" height="18" rx="5"/><rect x="22" y="78" width="158" height="18" rx="5"/></g>
+    <g fill="#000" fill-opacity=".16"><rect x="22" y="54" width="158" height="18" rx="5"/><rect x="22" y="78" width="158" height="18" rx="5"/></g>
     <circle cx="33" cy="63" r="4" fill="#2f76d6" stroke="#fff" stroke-width="1.4"/><circle cx="33" cy="87" r="4" fill="#e0447a" stroke="#fff" stroke-width="1.4"/>
     <g stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-opacity=".9"><path d="M44 63h30M148 63h24M44 87h38M154 87h18"/></g>
     <!-- who pays what: the split bar -->
@@ -53,12 +49,13 @@
     <!-- expenses -->
     <rect x="16" y="144" width="18" height="18" rx="5" fill="#2f76d6" fill-opacity=".22"/><circle cx="25" cy="153" r="4" fill="#2f76d6"/>
     <path d="M44 153h46" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round"/><path d="M152 153h34" stroke="#4b5568" stroke-width="3.4" stroke-linecap="round"/>
-    <rect x="16" y="170" width="18" height="18" rx="5" fill="#2f76d6" fill-opacity=".22"/><circle cx="25" cy="179" r="4" fill="#2f76d6"/>
-    <path d="M44 179h62" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round"/><path d="M158 179h28" stroke="#4b5568" stroke-width="3.4" stroke-linecap="round"/>
-    <rect x="16" y="196" width="18" height="18" rx="5" fill="#e0851e" fill-opacity=".22"/><circle cx="25" cy="205" r="4" fill="#e0851e"/>
-    <path d="M44 205h40" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round"/><path d="M164 205h22" stroke="#4b5568" stroke-width="3.4" stroke-linecap="round"/>
-    <rect x="16" y="222" width="18" height="18" rx="5" fill="#0d9f5a" fill-opacity=".22"/><circle cx="25" cy="231" r="4" fill="#0d9f5a"/>
-    <path d="M44 231h56" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round"/><path d="M156 231h30" stroke="#4b5568" stroke-width="3.4" stroke-linecap="round"/>
+    <rect x="16" y="168" width="18" height="18" rx="5" fill="#e0851e" fill-opacity=".22"/><circle cx="25" cy="177" r="4" fill="#e0851e"/>
+    <path d="M44 177h62" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round"/><path d="M158 177h28" stroke="#4b5568" stroke-width="3.4" stroke-linecap="round"/>
+    <rect x="16" y="192" width="18" height="18" rx="5" fill="#0d9f5a" fill-opacity=".22"/><circle cx="25" cy="201" r="4" fill="#0d9f5a"/>
+    <path d="M44 201h40" stroke="#9aa3b5" stroke-width="3" stroke-linecap="round"/><path d="M164 201h22" stroke="#4b5568" stroke-width="3.4" stroke-linecap="round"/>
+    <!-- what is left, and the button to add -->
+    <rect x="12" y="215" width="178" height="25" rx="8" fill="#d3eede"/><path d="M24 227.5h44" stroke="#076b3c" stroke-width="5" stroke-linecap="round"/>
+    <rect x="140" y="219" width="44" height="17" rx="8.5" fill="#0a874c"/><path d="M162 223.5v8M158 227.5h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
   </g>
 
   <g font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="13" fill="#9198a1" text-anchor="middle">
